@@ -108,6 +108,13 @@ interface WeChatPreviewViewOptions {
   openSettings: () => void;
 }
 
+
+/** 云端记录还在，但微信那边的草稿已删除、已发表或失效。云端对这种情况不一定返回 404，所以同时按提示文字判断。 */
+function isWeChatDraftGoneError(error: unknown): boolean {
+  return error instanceof CloudApiError
+    && (error.status === 404 || error.status === 410 || /草稿不存在|已失效/.test(error.message));
+}
+
 export class WeChatPreviewView extends ItemView {
   private file: TFile | null = null;
   private connection: WeChatConnectionState | null = null;
@@ -404,7 +411,7 @@ export class WeChatPreviewView extends ItemView {
           this.draft = draft;
         } catch (error) {
           if (!this.isCurrentPreviewLoad(request, targetFile)) return;
-          if (error instanceof CloudApiError && error.status === 404) {
+          if (isWeChatDraftGoneError(error)) {
             this.staleDraft = true;
           } else {
             throw error;
@@ -2475,6 +2482,14 @@ export class WeChatPreviewView extends ItemView {
       if (error instanceof CloudApiError && error.status === 402) {
         const latest = await this.options.auth.refreshBillingSummary(false).catch(() => null);
         if (latest) openBillingModal(this.app, this.options.auth, latest);
+      }
+      if (existing && isWeChatDraftGoneError(error)) {
+        // 云端记录还在，但微信那边的草稿已删除、已发表或失效：切换为新建草稿，而不是停在错误页。
+        this.staleDraft = true;
+        this.draft = null;
+        this.publishAttempt = null;
+        new Notice('原公众号草稿已删除、已发表或失效。再点一次「发文章」会创建新草稿。');
+        return;
       }
       this.error = error instanceof Error ? error.message : '公众号草稿同步失败';
       new Notice(this.error);
