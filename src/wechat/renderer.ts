@@ -741,6 +741,43 @@ export function normalizeWeChatStructure(root: HTMLElement): void {
   normalizeWeChatNode(root, true);
 }
 
+/** 中文全角标点不会出现在网址里，出现在末尾说明是正文标点被自动链接吞了进去。 */
+const TRAILING_LINK_PUNCTUATION = /[\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65\u2018-\u201f\u2026]+$/;
+
+/**
+ * 拆掉链接末尾的全角标点。Obsidian 自动识别网址时会一直延伸到空格，
+ * 「https://mp.weixin.qq.com/s/xxx】」里的「】」会被当成网址的一部分，
+ * 微信校验公众号文章链接时会因此整篇拒收（错误码 45166）。
+ */
+export function splitTrailingLinkPunctuation(href: string): { url: string; trailing: string } {
+  let decoded = href;
+  try {
+    decoded = decodeURI(href);
+  } catch {
+    // 保持原样
+  }
+  const match = TRAILING_LINK_PUNCTUATION.exec(decoded);
+  if (!match) return { url: href, trailing: '' };
+  const trailing = match[0];
+  // 只从原始 href 末尾截掉，保留网址其余部分原有的编码。
+  for (const form of [trailing, encodeURI(trailing)]) {
+    if (href.toLowerCase().endsWith(form.toLowerCase())) {
+      return { url: href.slice(0, href.length - form.length), trailing };
+    }
+  }
+  return { url: href, trailing: '' };
+}
+
+function moveTrailingTextOutOfLink(anchor: HTMLElement, trailing: string): void {
+  let last: ChildNode | null = anchor.lastChild;
+  while (last && last.nodeType === 1) last = last.lastChild;
+  if (!last || last.nodeType !== 3) return;
+  const text = last.nodeValue ?? '';
+  if (!text.endsWith(trailing)) return;
+  last.nodeValue = text.slice(0, -trailing.length);
+  anchor.after(document.createTextNode(trailing));
+}
+
 export function serializeWeChatArticle(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement;
   normalizeWeChatStructure(clone);
@@ -753,7 +790,15 @@ export function serializeWeChatArticle(root: HTMLElement): string {
     }
     if (element.instanceOf(HTMLAnchorElement)) {
       const href = element.getAttribute('href') || '';
-      if (!/^(?:https?:|mailto:)/i.test(href)) element.removeAttribute('href');
+      if (!/^(?:https?:|mailto:)/i.test(href)) {
+        element.removeAttribute('href');
+      } else {
+        const { url, trailing } = splitTrailingLinkPunctuation(href);
+        if (trailing) {
+          element.setAttribute('href', url);
+          moveTrailingTextOutOfLink(element, trailing);
+        }
+      }
     }
     if (element.instanceOf(HTMLImageElement)) {
       const src = element.getAttribute('src') || '';

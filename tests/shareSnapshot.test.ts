@@ -2,7 +2,7 @@ vi.mock('obsidian', () => ({ TFile: class TFile {}, normalizePath: (value: strin
 
 import { TFile, type App } from 'obsidian';
 
-import { buildShareSnapshot } from '../src/share/snapshot';
+import { buildShareSnapshot, fallbackAltText } from '../src/share/snapshot';
 
 function fixture(markdown: string, imagePaths: string[]) {
   const images = new Map(imagePaths.map((imagePath) => {
@@ -67,5 +67,13 @@ describe('share snapshot images', () => {
     expect(snapshot.markdown).toContain('![远程](<https://example.com/a.png>)');
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(snapshot.warnings).toEqual(['图片“<附件/缺失 (1).png>”无法解析，线上文章将保留原始链接']);
+  });
+});
+
+describe('fallbackAltText', () => {
+  it('keeps numeric file names from being read as an Obsidian image width', () => {
+    expect(fallbackAltText('01')).toBe('图片 01');
+    expect(fallbackAltText('300x200')).toBe('图片 300x200');
+    expect(fallbackAltText('screenshot-01')).toBe('screenshot-01');
   });
 });
