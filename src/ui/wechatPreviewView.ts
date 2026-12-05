@@ -71,6 +71,14 @@ import { TemplateThemeService } from '../wechat/templateThemeService';
 import type { LoadedTemplateTheme } from '../wechat/templateThemeTypes';
 import { recordValue } from '../utils/records';
 import { confirmShareAction } from './shareConfirm';
+import {
+  fitWeChatPhoneFrame,
+  getWeChatPhoneModel,
+  renderWeChatPhoneFrame,
+  WECHAT_PHONE_MODELS,
+  type WeChatPhoneModel,
+} from './wechatPhoneFrame';
+import { isEditorScrollView, WeChatScrollSync } from './wechatScrollSync';
 import { promptForCustomWeChatTheme } from './wechatCustomThemeModal';
 import { promptForWeChatTitles } from './generateWeChatTitlesModal';
 import { promptForWeChatCover } from './generateWeChatCoverModal';
@@ -94,6 +102,10 @@ const WESIGHT_TUTORIAL_URL =
   'https://my.feishu.cn/docx/Vy7wdUzhkoZpPhxgix4cYHELnie?from=from_copylink';
 
 type WeChatPreviewTab = 'preview' | 'settings' | 'monitoring';
+type WeChatPreviewDevice = 'desktop' | 'mobile';
+const WECHAT_PREVIEW_DEVICE_STORAGE_KEY = 'wesight-wechat-preview-device';
+const WECHAT_PREVIEW_PHONE_STORAGE_KEY = 'wesight-wechat-preview-phone';
+const WECHAT_PREVIEW_VIEWPORT_SELECTOR = '.wesight-wechat-preview-viewport';
 
 interface WeChatPreviewViewOptions {
   auth: CloudAuthService;
@@ -106,6 +118,13 @@ interface WeChatPreviewViewOptions {
   getSettings: () => WeSightObsidianSettings;
   saveSettings: () => Promise<void>;
   openSettings: () => void;
+}
+
+
+/** 云端记录还在，但微信那边的草稿已删除、已发表或失效。云端对这种情况不一定返回 404，所以同时按提示文字判断。 */
+function isWeChatDraftGoneError(error: unknown): boolean {
+  return error instanceof CloudApiError
+    && (error.status === 404 || error.status === 410 || /草稿不存在|已失效/.test(error.message));
 }
 
 export class WeChatPreviewView extends ItemView {
@@ -133,6 +152,10 @@ export class WeChatPreviewView extends ItemView {
   private readonly previewLoadingRequests = new WeChatPreviewLoadingCoordinator();
   private metadataSaveTimer: number | null = null;
   private activeTab: WeChatPreviewTab = 'preview';
+  private previewDevice: WeChatPreviewDevice | null = null;
+  private phoneModelId: string | null = null;
+  private phoneFitObserver: ResizeObserver | null = null;
+  private readonly scrollSync = new WeChatScrollSync();
   private themeDocument: WeChatThemeDocument | null = null;
   private themeMenuEl: HTMLElement | null = null;
   private themeSubmenuEl: HTMLElement | null = null;
@@ -196,7 +219,10 @@ export class WeChatPreviewView extends ItemView {
     this.registerEvent(this.app.workspace.on('active-leaf-change', (leaf) => {
       const file = leaf?.view instanceof MarkdownView ? leaf.view.file : null;
       if (file?.extension === 'md') this.followActiveMarkdownFile(file);
+      this.bindEditorScrollSync();
     }));
+    // 切换源码/阅读模式、拆分窗格后，编辑器的滚动容器会变，重新绑定联动滚动。
+    this.registerEvent(this.app.workspace.on('layout-change', () => this.bindEditorScrollSync()));
     this.registerEvent(this.app.workspace.on('file-open', (file) => {
       if (file?.extension !== 'md') return;
       if (this.fileOpenSyncTimer !== null) window.clearTimeout(this.fileOpenSyncTimer);
@@ -226,6 +252,8 @@ export class WeChatPreviewView extends ItemView {
 
   override async onClose(): Promise<void> {
     this.accountMenu?.hide();
+    this.disconnectPhoneFit();
+    this.scrollSync.detach();
     this.articleStatsRequestId += 1;
     this.fileSwitchRequests.invalidate();
     this.previewLoadRequests.invalidate();
@@ -404,7 +432,7 @@ export class WeChatPreviewView extends ItemView {
           this.draft = draft;
         } catch (error) {
           if (!this.isCurrentPreviewLoad(request, targetFile)) return;
-          if (error instanceof CloudApiError && error.status === 404) {
+          if (isWeChatDraftGoneError(error)) {
             this.staleDraft = true;
           } else {
             throw error;
@@ -473,10 +501,7 @@ export class WeChatPreviewView extends ItemView {
       if (!this.contentEl.querySelector('.wesight-wechat-preview-canvas-wrap')) {
         return this.reload();
       }
-      const canvasWrap = this.contentEl.querySelector<HTMLElement>(
-        '.wesight-wechat-preview-canvas-wrap',
-      );
-      const scrollTop = canvasWrap?.scrollTop ?? 0;
+      const scrollTop = this.previewViewport()?.scrollTop ?? 0;
       await this.updatePreviewArticle(
         newSnapshot,
         scrollTop,
@@ -498,11 +523,9 @@ export class WeChatPreviewView extends ItemView {
     preserveScrollTop: number,
     isCurrent: () => boolean = () => true,
   ): Promise<void> {
-    const canvasWrap = this.contentEl.querySelector<HTMLElement>(
-      '.wesight-wechat-preview-canvas-wrap',
-    );
-    const canvas = canvasWrap?.querySelector<HTMLElement>('.wesight-wechat-preview-canvas');
-    if (!canvasWrap || !canvas) return;
+    const viewport = this.previewViewport();
+    const canvas = viewport?.querySelector<HTMLElement>('.wesight-wechat-preview-canvas');
+    if (!viewport || !canvas) return;
     if (this.themeGenerationController && this.streamingThemeHtml !== null) return;
 
     // The visible article may have had its className overwritten by the template
@@ -531,6 +554,7 @@ export class WeChatPreviewView extends ItemView {
         newArticle.remove();
         return;
       }
+      this.updateMobileArticleMeta(snapshot);
       if (oldArticle?.isConnected) {
         oldArticle.replaceWith(newArticle);
       }
@@ -541,9 +565,9 @@ export class WeChatPreviewView extends ItemView {
         left: '',
         width: '',
       });
-      canvasWrap.scrollTop = Math.min(
+      viewport.scrollTop = Math.min(
         preserveScrollTop,
-        Math.max(0, canvasWrap.scrollHeight - canvasWrap.clientHeight),
+        Math.max(0, viewport.scrollHeight - viewport.clientHeight),
       );
     } catch (error) {
       newArticle.remove();
@@ -552,19 +576,23 @@ export class WeChatPreviewView extends ItemView {
   }
 
   private updateToolbarAndSummary(snapshot: WeChatPreviewSnapshot): void {
-    const toolbar = this.contentEl.querySelector('.wesight-wechat-publish-toolbar');
-    if (toolbar) {
-      const newToolbar = createDiv({ cls: 'wesight-wechat-publish-toolbar' });
-      this.renderPublishingToolbar(newToolbar, snapshot);
-      toolbar.replaceWith(newToolbar);
-    }
-    const summary = this.contentEl.querySelector('.wesight-wechat-preview-summary');
-    if (summary) {
-      const newSummary = createDiv({ cls: 'wesight-wechat-preview-summary' });
-      this.renderPreviewSummary(newSummary, snapshot);
-      summary.replaceWith(newSummary);
-    }
+    this.replaceRendered('.wesight-wechat-publish-toolbar', host => this.renderPublishingToolbar(host, snapshot));
+    this.replaceSummary(snapshot);
     this.updateBanners(snapshot);
+  }
+
+  /** 渲染函数会自己创建外层节点，所以先渲染到临时容器，再用那个节点替换旧节点，避免嵌套。 */
+  private replaceRendered(selector: string, render: (host: HTMLElement) => void): void {
+    const current = this.contentEl.querySelector(selector);
+    if (!current) return;
+    const host = createDiv();
+    render(host);
+    const next = host.firstElementChild;
+    if (next) current.replaceWith(next);
+  }
+
+  private replaceSummary(snapshot: WeChatPreviewSnapshot): void {
+    this.replaceRendered('.wesight-wechat-preview-summary', host => this.renderPreviewSummary(host, snapshot));
   }
 
   private updateBanners(_snapshot: WeChatPreviewSnapshot): void {
@@ -922,9 +950,13 @@ export class WeChatPreviewView extends ItemView {
     this.renderPreviewSummary(parent, snapshot);
 
     const canvasWrap = parent.createDiv({ cls: 'wesight-wechat-preview-canvas-wrap' });
-    const canvas = canvasWrap.createDiv({ cls: 'wesight-wechat-preview-canvas' });
+    const viewport = this.renderPreviewDevice(canvasWrap, snapshot);
+    const canvas = viewport.createDiv({ cls: 'wesight-wechat-preview-canvas' });
+    const streaming = this.streamingThemeHtml !== null && this.themeGenerationController !== null;
+    this.scrollSync.attachPreview(streaming ? null : viewport);
+    this.bindEditorScrollSync();
     if (this.streamingThemeHtml !== null && this.themeGenerationController) {
-      this.bindStreamingPreviewAutoFollow(canvasWrap);
+      this.bindStreamingPreviewAutoFollow(viewport);
       const iframe = canvas.createEl('iframe', {
         cls: 'wesight-wechat-streaming-preview',
         attr: {
@@ -935,9 +967,9 @@ export class WeChatPreviewView extends ItemView {
       });
       this.streamingPreviewIframe = iframe;
       renderStreamingWeChatThemePreview(prepared, iframe, this.streamingThemeHtml, {
-        onResize: () => this.scheduleStreamingPreviewAutoScroll(canvasWrap),
+        onResize: () => this.scheduleStreamingPreviewAutoScroll(viewport),
         onUserScrollUp: () => this.pauseStreamingPreviewAutoFollow(),
-        onUserWheel: deltaY => this.forwardStreamingPreviewWheel(canvasWrap, deltaY),
+        onUserWheel: deltaY => this.forwardStreamingPreviewWheel(viewport, deltaY),
       });
       this.updateStreamingPreviewFollowButton();
       return;
@@ -948,7 +980,7 @@ export class WeChatPreviewView extends ItemView {
       themeDocument: this.validThemeDocument(prepared),
       templateTheme: this.currentTemplateTheme(),
     })
-      .then(() => this.restorePreviewScroll(canvasWrap))
+      .then(() => this.restorePreviewScroll(viewport))
       .catch((error) => {
         if (
           this.file?.path !== snapshot.sourcePath
@@ -1627,6 +1659,37 @@ export class WeChatPreviewView extends ItemView {
     this.renderPreviewRefreshControl(refresh);
     refresh.onclick = () => void this.refreshPreview();
 
+    const mobile = this.currentPreviewDevice() === 'mobile';
+    const deviceToggle = summary.createEl('button', {
+      cls: 'clickable-icon wesight-wechat-preview-device-toggle',
+      attr: {
+        type: 'button',
+        'aria-label': mobile ? '切换到电脑端预览' : '切换到手机端预览',
+        'aria-pressed': String(mobile),
+      },
+    });
+    if (mobile) deviceToggle.addClass('is-active');
+    setIcon(deviceToggle, mobile ? 'monitor' : 'smartphone');
+    deviceToggle.onclick = () => this.setPreviewDevice(mobile ? 'desktop' : 'mobile');
+
+    if (mobile) {
+      const current = this.currentPhoneModel();
+      const select = summary.createEl('select', {
+        cls: 'dropdown wesight-wechat-preview-phone-select',
+        attr: { 'aria-label': '选择手机机型' },
+      });
+      for (const model of WECHAT_PHONE_MODELS) {
+        const option = select.createEl('option', {
+          value: model.id,
+          text: `${model.label} · ${model.width}×${model.height}`,
+        });
+        if (model.alsoFits) option.title = `同尺寸：${model.alsoFits}`;
+      }
+      select.value = current.id;
+      select.title = current.alsoFits ? `同尺寸：${current.alsoFits}` : current.label;
+      select.onchange = () => this.setPhoneModel(select.value);
+    }
+
     const check = summary.createEl('button', {
       cls: 'wesight-wechat-preview-check',
       attr: { type: 'button' },
@@ -1638,6 +1701,121 @@ export class WeChatPreviewView extends ItemView {
       this.activeTab = 'settings';
       this.render();
     };
+  }
+
+  private currentPreviewDevice(): WeChatPreviewDevice {
+    if (this.previewDevice === null) {
+      const stored: unknown = this.app.loadLocalStorage(WECHAT_PREVIEW_DEVICE_STORAGE_KEY);
+      this.previewDevice = stored === 'mobile' ? 'mobile' : 'desktop';
+    }
+    return this.previewDevice;
+  }
+
+  private setPreviewDevice(device: WeChatPreviewDevice): void {
+    if (this.currentPreviewDevice() === device) return;
+    this.previewDevice = device;
+    this.app.saveLocalStorage(WECHAT_PREVIEW_DEVICE_STORAGE_KEY, device);
+    this.rerenderPreviewKeepingScroll();
+  }
+
+  private currentPhoneModel(): WeChatPhoneModel {
+    if (this.phoneModelId === null) {
+      this.phoneModelId = getWeChatPhoneModel(this.app.loadLocalStorage(WECHAT_PREVIEW_PHONE_STORAGE_KEY)).id;
+    }
+    return getWeChatPhoneModel(this.phoneModelId);
+  }
+
+  private setPhoneModel(id: string): void {
+    const model = getWeChatPhoneModel(id);
+    if (model.id === this.phoneModelId) return;
+    this.phoneModelId = model.id;
+    this.app.saveLocalStorage(WECHAT_PREVIEW_PHONE_STORAGE_KEY, model.id);
+    this.rerenderPreviewKeepingScroll();
+  }
+
+  /** 切换电脑/手机或机型时整页重画，滚动位置交给 restorePreviewScroll 恢复。 */
+  private rerenderPreviewKeepingScroll(): void {
+    this.pendingPreviewScrollRestore = { top: this.currentPreviewScrollTop(), followBottom: false };
+    this.render();
+  }
+
+  /** 找到正在编辑当前文章的 Markdown 编辑器，和预览联动滚动。阅读模式下没有编辑器滚动容器，不联动。 */
+  private bindEditorScrollSync(): void {
+    const path = this.file?.path;
+    const active = this.app.workspace.getActiveViewOfType(MarkdownView);
+    const view = active?.file?.path === path
+      ? active
+      : this.app.workspace.getLeavesOfType('markdown')
+        .map(leaf => leaf.view)
+        .find((v): v is MarkdownView => v instanceof MarkdownView && v.file?.path === path);
+    const cm: unknown = view && view.getMode() === 'source'
+      ? (view.editor as unknown as { cm?: unknown }).cm
+      : null;
+    this.scrollSync.attachEditor(isEditorScrollView(cm) ? cm : null);
+  }
+
+  /** 正文所在的滚动容器：电脑端是整个预览区，手机端是手机屏幕里的内容区。 */
+  private previewViewport(): HTMLElement | null {
+    return this.contentEl.querySelector<HTMLElement>(WECHAT_PREVIEW_VIEWPORT_SELECTOR);
+  }
+
+  private disconnectPhoneFit(): void {
+    this.phoneFitObserver?.disconnect();
+    this.phoneFitObserver = null;
+  }
+
+  /**
+   * 预览外框，返回正文的滚动容器。电脑端直接用预览区滚动；手机端按所选机型的真实逻辑分辨率
+   * 画一台 iPhone，里面模拟微信内置浏览器打开文章的样子（标题、作者、公众号名，正文左右 16px 留白），
+   * 整机放不下时按比例缩小。
+   */
+  private renderPreviewDevice(canvasWrap: HTMLElement, snapshot: WeChatPreviewSnapshot): HTMLElement {
+    this.disconnectPhoneFit();
+    if (this.currentPreviewDevice() !== 'mobile') {
+      canvasWrap.addClass('wesight-wechat-preview-viewport');
+      return canvasWrap;
+    }
+    canvasWrap.addClass('is-mobile');
+    const model = this.currentPhoneModel();
+    const { device, scroller } = renderWeChatPhoneFrame(canvasWrap, model);
+    scroller.addClass('wesight-wechat-preview-viewport');
+
+    const meta = scroller.createDiv({ cls: 'wesight-wechat-mobile-meta' });
+    meta.createEl('h1', { cls: 'wesight-wechat-mobile-title' });
+    const line = meta.createDiv({ cls: 'wesight-wechat-mobile-byline' });
+    line.createSpan({ cls: 'wesight-wechat-mobile-author' });
+    line.createSpan({ cls: 'wesight-wechat-mobile-account' });
+    line.createSpan({ cls: 'wesight-wechat-mobile-date' });
+    this.fillMobileArticleMeta(scroller, snapshot);
+
+    const fit = (): void => fitWeChatPhoneFrame(canvasWrap, device, model);
+    fit();
+    this.phoneFitObserver = new ResizeObserver(fit);
+    this.phoneFitObserver.observe(canvasWrap);
+    return scroller;
+  }
+
+  private updateMobileArticleMeta(snapshot: WeChatPreviewSnapshot): void {
+    const meta = this.contentEl.querySelector<HTMLElement>('.wesight-wechat-mobile-meta');
+    if (meta) this.fillMobileArticleMeta(meta, snapshot);
+  }
+
+  private fillMobileArticleMeta(device: HTMLElement, snapshot: WeChatPreviewSnapshot): void {
+    const title = this.titleValue.trim() || snapshot.title || this.file?.basename || '未命名文章';
+    const author = this.authorValue.trim() || snapshot.author || '';
+    const account = this.connection?.displayName || '公众号';
+    const now = new Date();
+    const date = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+    const set = (selector: string, text: string): void => {
+      const el = device.querySelector<HTMLElement>(selector);
+      if (!el) return;
+      el.textContent = text;
+      el.toggleClass('is-empty', !text);
+    };
+    set('.wesight-wechat-mobile-title', title);
+    set('.wesight-wechat-mobile-author', author);
+    set('.wesight-wechat-mobile-account', account);
+    set('.wesight-wechat-mobile-date', date);
   }
 
   private renderPublishingSettings(parent: HTMLElement, snapshot: WeChatPreviewSnapshot): void {
@@ -2339,7 +2517,7 @@ export class WeChatPreviewView extends ItemView {
   }
 
   private currentPreviewScrollTop(): number {
-    return this.contentEl.querySelector<HTMLElement>('.wesight-wechat-preview-canvas-wrap')?.scrollTop ?? 0;
+    return this.previewViewport()?.scrollTop ?? 0;
   }
 
   private captureStreamingPreviewScroll(): { top: number; followBottom: boolean } {
@@ -2475,6 +2653,14 @@ export class WeChatPreviewView extends ItemView {
       if (error instanceof CloudApiError && error.status === 402) {
         const latest = await this.options.auth.refreshBillingSummary(false).catch(() => null);
         if (latest) openBillingModal(this.app, this.options.auth, latest);
+      }
+      if (existing && isWeChatDraftGoneError(error)) {
+        // 云端记录还在，但微信那边的草稿已删除、已发表或失效：切换为新建草稿，而不是停在错误页。
+        this.staleDraft = true;
+        this.draft = null;
+        this.publishAttempt = null;
+        new Notice('原公众号草稿已删除、已发表或失效。再点一次「发文章」会创建新草稿。');
+        return;
       }
       this.error = error instanceof Error ? error.message : '公众号草稿同步失败';
       new Notice(this.error);
