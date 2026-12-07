@@ -47,7 +47,7 @@ import type { GitSyncService } from '../gitSync/service';
 import { addGitSyncMenuItems, GitSyncHistoryModal } from './gitSyncSettings';
 import { ReleaseNotesModal } from './releaseNotesModal';
 import { getClaudeDetectedLocalModel, listLocalModels } from '../runtime/localModels';
-import { checkAntigravityAuth, onAntigravityAuthChange } from '../runtime/antigravity';
+import { checkAntigravityAuth, isAntigravityKnownSignedIn, onAntigravityAuthChange } from '../runtime/antigravity';
 import { antigravityEnvironment, openAntigravityLogin, resolveAntigravityBinary } from './antigravityLoginModal';
 import type { UpdateService, UpdateState } from '../update/updateService';
 import { RuntimeSetupModal } from './runtimeSetupModal';
@@ -270,7 +270,14 @@ export class WeSightChatView extends ItemView {
       if (promptLogin) this.openRuntimeSetup();
       return false;
     }
-    const auth = await checkAntigravityAuth(binaryPath, antigravityEnvironment(settings));
+    const env = antigravityEnvironment(settings);
+    if (promptLogin && isAntigravityKnownSignedIn()) {
+      // Already signed in last time we looked: send right away and re-check in the
+      // background. If the session has expired, the run itself reports sign-in required.
+      void checkAntigravityAuth(binaryPath, env);
+      return true;
+    }
+    const auth = await checkAntigravityAuth(binaryPath, env);
     if (auth.state === 'signedIn') return true;
     if (auth.state === 'signedOut') {
       if (promptLogin) {

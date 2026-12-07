@@ -70,8 +70,20 @@ export function onAntigravityAuthChange(listener: (status: AntigravityAuthStatus
   return () => listeners.delete(listener);
 }
 
+/** Last settled probe/run result; unlike cachedStatus it never becomes 'checking'. */
+let lastSettledState: AntigravityAuthStatus['state'] = 'unknown';
+
+/**
+ * True when the last completed check (or run) said the user is signed in, even while a
+ * background re-check is running. Lets sending skip the slow `agy models` probe.
+ */
+export function isAntigravityKnownSignedIn(): boolean {
+  return lastSettledState === 'signedIn';
+}
+
 function setStatus(next: AntigravityAuthStatus): AntigravityAuthStatus {
   cachedStatus = next;
+  if (next.state !== 'checking') lastSettledState = next.state;
   for (const listener of listeners) listener(next);
   return next;
 }
@@ -79,6 +91,7 @@ function setStatus(next: AntigravityAuthStatus): AntigravityAuthStatus {
 /** Test hook. */
 export function resetAntigravityAuthCache(): void {
   cachedStatus = { state: 'unknown', models: [], message: null, checkedAt: 0 };
+  lastSettledState = 'unknown';
   inflight = null;
 }
 

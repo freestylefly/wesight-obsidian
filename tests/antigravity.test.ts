@@ -9,6 +9,8 @@ import {
   checkAntigravityAuth,
   createAntigravityStreamParser,
   extractAntigravityAuthUrl,
+  isAntigravityKnownSignedIn,
+  markAntigravitySignedOutFromRun,
   normalizeAntigravityLoginCode,
   parseAntigravityModels,
   resetAntigravityAuthCache,
@@ -117,6 +119,18 @@ describe('antigravity auth', () => {
     const bin = writeScript('agy', ['echo "Error: Please sign in to view available models." >&2', 'exit 1']);
     const status = await checkAntigravityAuth(bin, process.env, { force: true });
     expect(status.state).toBe('signedOut');
+  });
+
+  test('known signed-in state survives a background re-check and clears on sign-out', async () => {
+    const bin = writeScript('agy', ['sleep 0.2', 'printf "model-a\\tModel A\\n"']);
+    expect(isAntigravityKnownSignedIn()).toBe(false);
+    await checkAntigravityAuth(bin, process.env, { force: true });
+    expect(isAntigravityKnownSignedIn()).toBe(true);
+    const recheck = checkAntigravityAuth(bin, process.env, { force: true });
+    expect(isAntigravityKnownSignedIn()).toBe(true);
+    await recheck;
+    markAntigravitySignedOutFromRun();
+    expect(isAntigravityKnownSignedIn()).toBe(false);
   });
 
   test('browser login: emits URL, forwards the code via stdin, resolves on exit 0', async () => {
