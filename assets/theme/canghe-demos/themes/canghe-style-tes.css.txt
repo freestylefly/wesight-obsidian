@@ -89,7 +89,7 @@
 /* 列表和正文段落共用字号、行高、字间距和段后间距，读起来是一个节奏 */
 .wesight-wechat-template-canghe-style-tes ul {
   margin: 0 8px 24px;
-  padding-left: 24px;
+  padding-left: 32px;
   color: #595959;
   font-size: 16px;
   line-height: 1.8;
@@ -98,7 +98,7 @@
 
 .wesight-wechat-template-canghe-style-tes ol {
   margin: 0 8px 24px;
-  padding-left: 24px;
+  padding-left: 32px;
   color: #595959;
   font-size: 16px;
   font-family: Optima-Regular, PingFangSC-light;
@@ -110,6 +110,7 @@
 .wesight-wechat-template-canghe-style-tes li ul,
 .wesight-wechat-template-canghe-style-tes li ol {
   margin: 6px 0 0;
+  padding-left: 32px;
 }
 
 .wesight-wechat-template-canghe-style-tes li {
@@ -217,9 +218,12 @@
   position: relative;
   color: #abb2bf;
   background-color: #282c34;
-  border-radius: 5px;
+  border-radius: 0;
   overflow-x: auto;
   white-space: pre;
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) #282c34;
 }
 
 .wesight-wechat-template-canghe-style-tes pre code {
@@ -289,22 +293,23 @@
 }
 
 .wesight-wechat-template-canghe-style-tes .wesight-wechat-code-section {
-  display: flex;
+  display: block;
   border: 1px solid rgb(60, 66, 84);
-  background-color: rgb(39, 44, 54);
+  background-color: #282c34;
   border-radius: 8px;
+  overflow: hidden;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
 .wesight-wechat-template-canghe-style-tes .wesight-wechat-code-header {
   display: block;
   height: 30px;
+  margin: 0;
   padding-left: 12px;
   line-height: 30px;
   letter-spacing: 0;
   background-color: #282c34;
-  border-radius: 5px 5px 0 0;
-  margin-bottom: -7px;
+  border-radius: 0;
 }
 
 .wesight-wechat-template-canghe-style-tes .wesight-wechat-code-header span {

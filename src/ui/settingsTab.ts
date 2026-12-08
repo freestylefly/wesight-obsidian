@@ -23,6 +23,7 @@ import type { CloudAuthService } from '../share/cloudAuth';
 import { inferAnthropicAuthMode, requiresProviderApiKey } from '../utils/providerAuth';
 import { resolveProviderModels, testProviderConnection } from '../utils/providerModels';
 import type { WeChatCloudApi } from '../wechat/cloudApi';
+import { listWeChatThemes } from '../wechat/themes';
 import { promptForText } from './textPromptModal';
 import type { KnowledgeBrain } from '../knowledgeBrain/service';
 import { KNOWLEDGE_BRAIN_VISIBLE } from '../featureFlags';
@@ -404,6 +405,26 @@ export class WeSightSettingTab extends PluginSettingTab {
           .setValue(settings.defaultAgentId)
           .onChange(async value => {
             settings.defaultAgentId = value as AgentId;
+            await this.deps.saveSettings();
+            this.deps.refreshViews();
+          });
+      });
+
+    new Setting(section)
+      .setName('公众号默认主题')
+      .setDesc('打开公众号预览或切换新笔记时默认使用的排版主题。')
+      .addDropdown(dropdown => {
+        for (const theme of listWeChatThemes('template')) {
+          dropdown.addOption(theme.id, `模板 · ${theme.label}`);
+        }
+        for (const theme of listWeChatThemes('skill')) {
+          dropdown.addOption(theme.id, `主题 Skill · ${theme.label}`);
+        }
+        dropdown
+          .setValue(settings.wechatDefaultThemeId || settings.wechatThemeId)
+          .onChange(async value => {
+            settings.wechatDefaultThemeId = value;
+            settings.wechatThemeId = value;
             await this.deps.saveSettings();
             this.deps.refreshViews();
           });

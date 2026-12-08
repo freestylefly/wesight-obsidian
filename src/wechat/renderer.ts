@@ -5,7 +5,15 @@ import type { WeChatAssetDraft, WeChatPreviewSnapshot } from './types';
 import { assetMap, replaceAssetTokens } from './assetTokens';
 import { getWeChatTheme, type WeChatThemeDocument } from './themes';
 import type { LoadedTemplateTheme } from './templateThemeTypes';
-import { applyTemplateThemeStyles, renderTemplateThemeArticle } from './templateThemeRenderer';
+import {
+  WECHAT_LONG_CODE_LINE_THRESHOLD,
+  applyLongCodeBlockStyles,
+  applyTemplateThemeStyles,
+  createLongCodeHint,
+  populateCodeLines,
+  reapplyLongCodeBlockStyles,
+  renderTemplateThemeArticle,
+} from './templateThemeRenderer';
 import {
   buildStreamingThemePreviewDocument,
   sanitizeStreamingThemeHtml,
@@ -65,26 +73,25 @@ function styles(element: HTMLElement, values: Partial<CSSStyleDeclaration>): voi
 function decorateCode(pre: HTMLElement): void {
   if (pre.parentElement?.classList.contains('wesight-wechat-code-section')) return;
   const source = pre.querySelector<HTMLElement>(':scope > code');
-  const lines = source
-    ? source.innerHTML.replace(/\n$/, '').split('\n')
-    : [];
-  source?.remove();
-  for (const lineHtml of lines) {
-    const line = createEl('code');
-    if (lineHtml) line.appendChild(sanitizeHTMLToDom(lineHtml));
-    else line.createEl('br');
-    pre.appendChild(line);
-  }
+  const lineCount = populateCodeLines(
+    pre,
+    source,
+    () => createEl('code'),
+    (line) => { line.createEl('br'); },
+  );
   const wrapper = createEl('section');
   wrapper.className = 'wesight-wechat-code-section';
   styles(wrapper, {
     display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
     border: '1px solid rgb(60, 66, 84)',
-    backgroundColor: 'rgb(39, 44, 54)',
+    backgroundColor: '#282c34',
     borderRadius: '8px',
     boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
   });
   const header = createEl('section');
+  header.className = 'wesight-wechat-code-header';
   header.setAttribute('aria-hidden', 'true');
   styles(header, {
     display: 'block',
@@ -93,11 +100,11 @@ function decorateCode(pre: HTMLElement): void {
     lineHeight: '30px',
     letterSpacing: '0',
     backgroundColor: '#282c34',
-    borderRadius: '5px 5px 0 0',
-    marginBottom: '-7px',
+    marginBottom: '0',
   });
   for (const color of ['#ff5f56', '#ffbd2e', '#27c93f']) {
     const dot = createSpan();
+    dot.className = 'wesight-wechat-code-dot';
     dot.textContent = '●';
     styles(dot, {
       display: 'inline-block',
@@ -110,8 +117,13 @@ function decorateCode(pre: HTMLElement): void {
     header.appendChild(dot);
   }
   pre.replaceWith(wrapper);
+  wrapper.appendChild(header);
   wrapper.appendChild(pre);
-  pre.prepend(header);
+  if (lineCount > WECHAT_LONG_CODE_LINE_THRESHOLD) {
+    const hint = createLongCodeHint(createEl('section'), lineCount);
+    wrapper.appendChild(hint);
+    applyLongCodeBlockStyles(wrapper, pre, hint);
+  }
 }
 
 function decorateHeading(heading: HTMLElement): void {
@@ -372,7 +384,7 @@ export function applyCangheWechatStyles(root: HTMLElement): void {
         position: 'relative',
         color: '#abb2bf',
         backgroundColor: '#282c34',
-        borderRadius: '5px',
+        borderRadius: '0',
         overflowX: 'auto',
         whiteSpace: 'pre',
       });
@@ -411,6 +423,7 @@ export function applyCangheWechatStyles(root: HTMLElement): void {
       if (color) element.style.color = color;
     }
   }
+  reapplyLongCodeBlockStyles(root);
 }
 
 function canMorphStreamingNode(current: Node, next: Node): boolean {

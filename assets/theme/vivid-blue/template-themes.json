@@ -1,0 +1,19 @@
+{
+  "packId": "vivid-blue",
+  "version": "1.2.0",
+  "source": "https://github.com/freestylefly/wesight-obsidian",
+  "themes": [
+    {
+      "id": "vivid-blue",
+      "label": "活力蓝",
+      "color": "#3da9fc",
+      "cssFile": "themes/vivid-blue.css",
+      "features": {
+        "decorateHeading": false,
+        "wrapTables": true,
+        "decorateCode": true,
+        "replaceTaskCheckbox": true
+      }
+    }
+  ]
+}

@@ -676,6 +676,12 @@ export default class WeSightPlugin extends Plugin {
         void view.onOpen();
       }
     }
+    for (const leaf of this.app.workspace.getLeavesOfType(WESIGHT_WECHAT_PREVIEW_VIEW_TYPE)) {
+      const view = leaf.view;
+      if (view instanceof WeChatPreviewView) {
+        view.syncDefaultThemeFromSettings();
+      }
+    }
   }
 
 
@@ -844,6 +850,12 @@ export default class WeSightPlugin extends Plugin {
 }
 
 function normalizeSettings(value: Partial<WeSightObsidianSettings> | null | undefined): WeSightObsidianSettings {
+  const resolvedWeChatThemeId = isWeChatThemeId(value?.wechatThemeId)
+    ? value.wechatThemeId
+    : DEFAULT_WECHAT_THEME_ID;
+  const resolvedWeChatDefaultThemeId = isWeChatThemeId(value?.wechatDefaultThemeId)
+    ? value.wechatDefaultThemeId
+    : resolvedWeChatThemeId;
   return {
     ...DEFAULT_SETTINGS,
     ...value,
@@ -870,9 +882,8 @@ function normalizeSettings(value: Partial<WeSightObsidianSettings> | null | unde
       ...(value?.localModelByAgent ?? {}),
       codex: '',
     },
-    wechatThemeId: isWeChatThemeId(value?.wechatThemeId)
-      ? value.wechatThemeId
-      : DEFAULT_WECHAT_THEME_ID,
+    wechatDefaultThemeId: resolvedWeChatDefaultThemeId,
+    wechatThemeId: resolvedWeChatThemeId,
     wechatCustomThemeName: typeof value?.wechatCustomThemeName === 'string'
       ? value.wechatCustomThemeName
       : '',

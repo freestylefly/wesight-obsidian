@@ -8193,8 +8193,59 @@ button.wesight-share-primary-button.is-wechat:hover {
 }
 
 .wesight-wechat-theme-option-check {
-  margin-left: auto;
+  margin-left: 2px;
   color: #07b95b;
+}
+
+.wesight-wechat-theme-default-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(61, 169, 252, 0.14);
+  color: #1d7ed6;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.wesight-wechat-theme-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-left: auto;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.wesight-wechat-theme-option:hover .wesight-wechat-theme-pin,
+.wesight-wechat-theme-pin:focus-visible,
+.wesight-wechat-theme-pin.is-default {
+  opacity: 1;
+}
+
+.wesight-wechat-theme-pin:hover {
+  background: var(--background-modifier-hover);
+  color: #f59e0b;
+}
+
+.wesight-wechat-theme-pin.is-default {
+  color: #f59e0b;
+}
+
+.wesight-wechat-theme-pin svg {
+  width: 13px;
+  height: 13px;
+}
+
+.wesight-wechat-theme-pin.is-default svg {
+  fill: currentColor;
 }
 
 .wesight-wechat-publish-state {
@@ -8483,8 +8534,24 @@ button.wesight-share-primary-button.is-wechat:hover {
   color: #f59e0b;
 }
 
+.wesight-wechat-warnings-heading > span.is-tip {
+  border-color: rgba(61, 169, 252, 0.45);
+  color: #1d7ed6;
+}
+
+.wesight-wechat-warnings-push {
+  margin-left: auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 .wesight-wechat-warning-item.is-success svg {
   color: #07c160;
+}
+
+.wesight-wechat-warning-item.is-tip svg {
+  color: #3da9fc;
 }
 
 .wesight-wechat-preview-warnings > label {

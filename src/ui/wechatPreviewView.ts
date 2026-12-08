@@ -45,6 +45,10 @@ import {
   serializeWeChatArticle,
 } from '../wechat/renderer';
 import {
+  auditWeChatTypography,
+  type TypographyAuditTip,
+} from '../wechat/typographyAudit';
+import {
   buildWeChatSnapshot,
   withWeChatSnapshotCover,
   withWeChatSnapshotMetadata,
@@ -264,6 +268,7 @@ export class WeChatPreviewView extends ItemView {
     this.refreshTimer = null;
     if (this.fileOpenSyncTimer !== null) window.clearTimeout(this.fileOpenSyncTimer);
     this.fileOpenSyncTimer = null;
+    this.clearCheckNoticeTimers();
     this.flushSaveMetadata();
     this.closeThemeMenus();
     this.clearTemporaryCover();
@@ -414,6 +419,9 @@ export class WeChatPreviewView extends ItemView {
       const previousSnapshot = this.snapshot;
       const snapshot = await buildWeChatSnapshot(this.app, targetFile);
       if (!this.isCurrentPreviewLoad(request, targetFile)) return;
+      if (previousSnapshot?.sourcePath !== snapshot.sourcePath) {
+        this.sessionThemeId = null;
+      }
       this.snapshot = snapshot;
       this.readArticleUrl();
       this.applySnapshotMetadata(snapshot, previousSnapshot);
@@ -1538,15 +1546,34 @@ export class WeChatPreviewView extends ItemView {
     submenu.setAttribute('role', 'menu');
     submenu.setAttribute('aria-label', kind === 'template' ? '模板' : '主题 Skill');
     const currentThemeId = this.currentThemeId();
+    const defaultThemeId = this.defaultThemeId();
     for (const theme of listWeChatThemes(kind)) {
       const item = submenu.createDiv({
         cls: 'wesight-wechat-theme-menu-item wesight-wechat-theme-option',
         attr: { role: 'menuitem', tabindex: '0' },
       });
+      const isDefault = theme.id === defaultThemeId;
       item.toggleClass('is-selected', theme.id === currentThemeId);
       const swatch = item.createSpan({ cls: 'wesight-wechat-theme-swatch' });
       swatch.style.backgroundColor = theme.color;
       item.createSpan({ cls: 'wesight-wechat-theme-option-label', text: theme.label });
+      if (isDefault) {
+        item.createSpan({ cls: 'wesight-wechat-theme-default-badge', text: '默认' });
+      }
+      const pinBtn = item.createEl('button', {
+        cls: 'wesight-wechat-theme-pin',
+        attr: {
+          type: 'button',
+          'aria-label': isDefault ? `${theme.label}（当前默认主题）` : `将${theme.label}设为默认主题`,
+          title: isDefault ? '当前默认主题' : '设为默认主题',
+        },
+      });
+      pinBtn.toggleClass('is-default', isDefault);
+      setIcon(pinBtn, 'star');
+      pinBtn.onclick = pinEvent => {
+        pinEvent.stopPropagation();
+        void this.setDefaultTheme(theme.id);
+      };
       if (theme.id === currentThemeId) {
         const check = item.createSpan({ cls: 'wesight-wechat-theme-option-check' });
         setIcon(check, 'check');
@@ -1690,17 +1717,84 @@ export class WeChatPreviewView extends ItemView {
       select.onchange = () => this.setPhoneModel(select.value);
     }
 
+    const typographyTips = auditWeChatTypography(snapshot.markdown);
+    const totalIssues = snapshot.warnings.length + typographyTips.length;
+    const checkLabel = snapshot.warnings.length
+      ? `检查 ${totalIssues} 项`
+      : typographyTips.length
+        ? `排版建议 ${typographyTips.length} 项`
+        : '发布检查通过';
     const check = summary.createEl('button', {
       cls: 'wesight-wechat-preview-check',
-      attr: { type: 'button' },
-      text: snapshot.warnings.length ? `检查 ${snapshot.warnings.length} 项` : '发布检查通过',
+      attr: {
+        type: 'button',
+        title: '点击运行发布与排版规范检查，并以消息堆叠形式推送提示',
+      },
+      text: checkLabel,
     });
     const icon = check.createSpan();
-    setIcon(icon, snapshot.warnings.length ? 'chevron-right' : 'circle-check');
+    setIcon(
+      icon,
+      snapshot.warnings.length
+        ? 'chevron-right'
+        : typographyTips.length
+          ? 'sparkles'
+          : 'circle-check',
+    );
     check.onclick = () => {
-      this.activeTab = 'settings';
-      this.render();
+      this.pushPublishCheckNotifications(snapshot, typographyTips);
+      if (snapshot.warnings.length) {
+        this.activeTab = 'settings';
+        this.render();
+      }
     };
+  }
+
+  private checkNoticeTimers: number[] = [];
+
+  private clearCheckNoticeTimers(): void {
+    for (const timer of this.checkNoticeTimers) {
+      window.clearTimeout(timer);
+    }
+    this.checkNoticeTimers = [];
+  }
+
+  private pushPublishCheckNotifications(
+    snapshot: WeChatPreviewSnapshot,
+    typographyTips: readonly TypographyAuditTip[],
+  ): void {
+    this.clearCheckNoticeTimers();
+    const messages: Array<{ text: string; duration: number }> = [];
+    if (!snapshot.warnings.length && !typographyTips.length) {
+      messages.push({
+        text: '发布检查通过：结构层级、标题字数、加粗纪律与中英间距均符合规范。',
+        duration: 4500,
+      });
+    } else {
+      for (const warning of snapshot.warnings) {
+        messages.push({
+          text: `发布待确认 · ${warning.message}`,
+          duration: 8000,
+        });
+      }
+      for (const tip of typographyTips) {
+        messages.push({
+          text: `排版建议 · ${tip.title}：${tip.message}`,
+          duration: 7500,
+        });
+      }
+    }
+
+    messages.forEach((item, index) => {
+      if (index === 0) {
+        new Notice(item.text, item.duration);
+        return;
+      }
+      const timer = window.setTimeout(() => {
+        new Notice(item.text, item.duration);
+      }, index * 140);
+      this.checkNoticeTimers.push(timer);
+    });
   }
 
   private currentPreviewDevice(): WeChatPreviewDevice {
@@ -2029,19 +2123,34 @@ export class WeChatPreviewView extends ItemView {
   }
 
   private renderWarnings(parent: HTMLElement, snapshot: WeChatPreviewSnapshot): void {
+    const typographyTips = auditWeChatTypography(snapshot.markdown);
     const box = parent.createDiv({ cls: 'wesight-wechat-preview-warnings' });
     const heading = box.createDiv({ cls: 'wesight-wechat-warnings-heading' });
     heading.createEl('h2', { text: '发布检查' });
     if (snapshot.warnings.length) {
       heading.createSpan({ text: `${snapshot.warnings.length} 项待确认` });
     }
-    if (!snapshot.warnings.length) {
+    if (typographyTips.length) {
+      heading.createSpan({
+        cls: 'is-tip',
+        text: `${typographyTips.length} 条排版建议`,
+      });
+    }
+    const pushBtn = heading.createEl('button', {
+      cls: 'wesight-wechat-warnings-push',
+      attr: { type: 'button' },
+      text: '推送提示',
+    });
+    pushBtn.onclick = () => this.pushPublishCheckNotifications(snapshot, typographyTips);
+
+    if (!snapshot.warnings.length && !typographyTips.length) {
       const success = box.createDiv({ cls: 'wesight-wechat-warning-item is-success' });
       const icon = success.createSpan();
       setIcon(icon, 'circle-check');
-      success.createSpan({ text: '当前内容已通过发布检查' });
+      success.createSpan({ text: '当前内容已通过发布与排版规范检查' });
       return;
     }
+
     const list = box.createDiv({ cls: 'wesight-wechat-warning-list' });
     for (const warning of snapshot.warnings) {
       const item = list.createDiv({ cls: 'wesight-wechat-warning-item' });
@@ -2049,14 +2158,23 @@ export class WeChatPreviewView extends ItemView {
       setIcon(icon, 'triangle-alert');
       item.createSpan({ text: warning.message });
     }
-    const acknowledgment = box.createEl('label');
-    const checkbox = acknowledgment.createEl('input', { type: 'checkbox' });
-    checkbox.checked = this.acknowledgedWarnings;
-    checkbox.onchange = () => {
-      this.acknowledgedWarnings = checkbox.checked;
-      this.render();
-    };
-    acknowledgment.createSpan({ text: '我已检查预览，继续同步当前可发布内容' });
+    for (const tip of typographyTips) {
+      const item = list.createDiv({ cls: 'wesight-wechat-warning-item is-tip' });
+      const icon = item.createSpan();
+      setIcon(icon, 'sparkles');
+      item.createSpan({ text: `${tip.title}：${tip.message}` });
+    }
+
+    if (snapshot.warnings.length) {
+      const acknowledgment = box.createEl('label');
+      const checkbox = acknowledgment.createEl('input', { type: 'checkbox' });
+      checkbox.checked = this.acknowledgedWarnings;
+      checkbox.onchange = () => {
+        this.acknowledgedWarnings = checkbox.checked;
+        this.render();
+      };
+      acknowledgment.createSpan({ text: '我已检查预览，继续同步当前可发布内容' });
+    }
   }
 
   private renderBanner(parent: HTMLElement, iconName: string, text: string): void {
@@ -2077,8 +2195,23 @@ export class WeChatPreviewView extends ItemView {
     parent.createDiv({ cls: 'wesight-wechat-preview-empty', text });
   }
 
+  private sessionThemeId: WeChatThemeId | null = null;
+
+  public syncDefaultThemeFromSettings(): void {
+    this.sessionThemeId = null;
+    if (this.snapshot) {
+      this.loadCachedThemeDocument(this.snapshot);
+    }
+    this.render();
+  }
+
+  private defaultThemeId(): WeChatThemeId {
+    const settings = this.options.getSettings();
+    return settings.wechatDefaultThemeId || settings.wechatThemeId;
+  }
+
   private currentThemeId(): WeChatThemeId {
-    return this.pendingThemeId ?? this.options.getSettings().wechatThemeId;
+    return this.pendingThemeId ?? this.sessionThemeId ?? this.defaultThemeId();
   }
 
   private currentTemplateTheme(): LoadedTemplateTheme | null {
@@ -2247,13 +2380,34 @@ export class WeChatPreviewView extends ItemView {
       await this.generateTheme(themeId, false);
       return;
     }
-    const settings = this.options.getSettings();
     this.pendingThemeId = null;
     this.pendingCustomTheme = null;
-    settings.wechatThemeId = themeId;
+    this.sessionThemeId = themeId;
     this.themeDocument = createTemplateThemeDocument(this.preparedSnapshot(), themeId);
-    await this.options.saveSettings();
     this.render();
+  }
+
+  private async setDefaultTheme(themeId: WeChatThemeId): Promise<void> {
+    this.closeThemeMenus();
+    const settings = this.options.getSettings();
+    const theme = getWeChatTheme(themeId);
+    settings.wechatDefaultThemeId = themeId;
+    settings.wechatThemeId = themeId;
+    this.sessionThemeId = null;
+    await this.options.saveSettings();
+    if (this.snapshot) {
+      if (theme.kind === 'skill') {
+        await this.generateTheme(themeId, false);
+      } else {
+        this.pendingThemeId = null;
+        this.pendingCustomTheme = null;
+        this.themeDocument = createTemplateThemeDocument(this.preparedSnapshot(), themeId);
+        this.render();
+      }
+    } else {
+      this.render();
+    }
+    new Notice(`已将「${theme.label}」设为默认主题。`);
   }
 
   private customThemePreferences(): WeChatCustomThemePreferences {
@@ -2312,6 +2466,7 @@ export class WeChatPreviewView extends ItemView {
         },
       });
       if (generationId !== this.themeGenerationId || controller.signal.aborted) return;
+      this.sessionThemeId = themeId;
       settings.wechatThemeId = themeId;
       if (customTheme) {
         settings.wechatCustomThemeName = customTheme.name;

@@ -307,8 +307,10 @@ export interface WeSightObsidianSettings {
   maxContextFileChars: number;
   /** Shared Feishu folder created in the current user's Drive root. */
   feishuFolderToken: string;
+  /** User-level default WeChat theme used when opening preview or switching notes. */
+  wechatDefaultThemeId: WeChatThemeId;
   /** Theme used by the WeChat preview and draft publisher. */
- wechatThemeId: WeChatThemeId;
+  wechatThemeId: WeChatThemeId;
  /** User-facing name of the reusable AI-generated WeChat theme. */
 wechatCustomThemeName: string;
 /** Style brief used to regenerate the reusable AI-generated WeChat theme. */
@@ -361,7 +363,8 @@ export const DEFAULT_SETTINGS: WeSightObsidianSettings = {
   systemPrompt: '',
   planModeDefault: false,
   maxContextFileChars: 40_000,
- feishuFolderToken: '',
+  feishuFolderToken: '',
+  wechatDefaultThemeId: 'canghe-style-tes',
   wechatThemeId: 'canghe-style-tes',
 wechatCustomThemeName: '',
 wechatCustomThemeDescription: '',
