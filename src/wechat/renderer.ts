@@ -5,7 +5,15 @@ import type { WeChatAssetDraft, WeChatPreviewSnapshot } from './types';
 import { assetMap, replaceAssetTokens } from './assetTokens';
 import { getWeChatTheme, type WeChatThemeDocument } from './themes';
 import type { LoadedTemplateTheme } from './templateThemeTypes';
-import { applyTemplateThemeStyles, renderTemplateThemeArticle } from './templateThemeRenderer';
+import {
+  WECHAT_LONG_CODE_LINE_THRESHOLD,
+  applyLongCodeBlockStyles,
+  applyTemplateThemeStyles,
+  createLongCodeHint,
+  populateCodeLines,
+  reapplyLongCodeBlockStyles,
+  renderTemplateThemeArticle,
+} from './templateThemeRenderer';
 import {
   buildStreamingThemePreviewDocument,
   sanitizeStreamingThemeHtml,
@@ -65,26 +73,25 @@ function styles(element: HTMLElement, values: Partial<CSSStyleDeclaration>): voi
 function decorateCode(pre: HTMLElement): void {
   if (pre.parentElement?.classList.contains('wesight-wechat-code-section')) return;
   const source = pre.querySelector<HTMLElement>(':scope > code');
-  const lines = source
-    ? source.innerHTML.replace(/\n$/, '').split('\n')
-    : [];
-  source?.remove();
-  for (const lineHtml of lines) {
-    const line = createEl('code');
-    if (lineHtml) line.appendChild(sanitizeHTMLToDom(lineHtml));
-    else line.createEl('br');
-    pre.appendChild(line);
-  }
+  const lineCount = populateCodeLines(
+    pre,
+    source,
+    () => createEl('code'),
+    (line) => { line.createEl('br'); },
+  );
   const wrapper = createEl('section');
   wrapper.className = 'wesight-wechat-code-section';
   styles(wrapper, {
     display: 'flex',
+    flexDirection: 'column',
+    overflow: 'hidden',
     border: '1px solid rgb(60, 66, 84)',
-    backgroundColor: 'rgb(39, 44, 54)',
+    backgroundColor: '#282c34',
     borderRadius: '8px',
     boxShadow: '0 4px 8px rgba(0, 0, 0, 0.1)',
   });
   const header = createEl('section');
+  header.className = 'wesight-wechat-code-header';
   header.setAttribute('aria-hidden', 'true');
   styles(header, {
     display: 'block',
@@ -93,11 +100,11 @@ function decorateCode(pre: HTMLElement): void {
     lineHeight: '30px',
     letterSpacing: '0',
     backgroundColor: '#282c34',
-    borderRadius: '5px 5px 0 0',
-    marginBottom: '-7px',
+    marginBottom: '0',
   });
   for (const color of ['#ff5f56', '#ffbd2e', '#27c93f']) {
     const dot = createSpan();
+    dot.className = 'wesight-wechat-code-dot';
     dot.textContent = '●';
     styles(dot, {
       display: 'inline-block',
@@ -110,8 +117,13 @@ function decorateCode(pre: HTMLElement): void {
     header.appendChild(dot);
   }
   pre.replaceWith(wrapper);
+  wrapper.appendChild(header);
   wrapper.appendChild(pre);
-  pre.prepend(header);
+  if (lineCount > WECHAT_LONG_CODE_LINE_THRESHOLD) {
+    const hint = createLongCodeHint(createEl('section'), lineCount);
+    wrapper.appendChild(hint);
+    applyLongCodeBlockStyles(wrapper, pre, hint);
+  }
 }
 
 function decorateHeading(heading: HTMLElement): void {
@@ -372,7 +384,7 @@ export function applyCangheWechatStyles(root: HTMLElement): void {
         position: 'relative',
         color: '#abb2bf',
         backgroundColor: '#282c34',
-        borderRadius: '5px',
+        borderRadius: '0',
         overflowX: 'auto',
         whiteSpace: 'pre',
       });
@@ -411,6 +423,7 @@ export function applyCangheWechatStyles(root: HTMLElement): void {
       if (color) element.style.color = color;
     }
   }
+  reapplyLongCodeBlockStyles(root);
 }
 
 function canMorphStreamingNode(current: Node, next: Node): boolean {
@@ -665,8 +678,122 @@ export async function replaceFormulaSvgs(
   }
 }
 
+const WECHAT_BLOCK_TAGS = new Set([
+  'address', 'article', 'aside', 'blockquote', 'div', 'dl', 'figure', 'figcaption', 'footer',
+  'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header', 'hr', 'li', 'ol', 'p', 'pre',
+  'section', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+]);
+/** 微信编辑器里只允许直接放元素、不允许放文字的结构标签。 */
+const WECHAT_STRUCTURAL_TAGS = new Set(['ul', 'ol', 'table', 'thead', 'tbody', 'tfoot', 'tr']);
+/** 微信 schema 里内容规则是 block+ 的容器：直接放行内节点会被逐个拆成独立的块。 */
+const WECHAT_BLOCK_ONLY_TAGS = new Set(['li', 'td', 'th', 'blockquote']);
+
+function tagOf(node: ChildNode): string {
+  return node.nodeType === 1 ? (node as Element).tagName.toLowerCase() : '';
+}
+
+function isBlankText(node: ChildNode): boolean {
+  return node.nodeType === 3 && !(node.nodeValue ?? '').trim();
+}
+
+function isBlockNode(node: ChildNode | null | undefined): boolean {
+  return Boolean(node) && WECHAT_BLOCK_TAGS.has(tagOf(node as ChildNode));
+}
+
+function wrapInlineRuns(container: Element): void {
+  let run: ChildNode[] = [];
+  const flush = (): void => {
+    if (run.some(node => !isBlankText(node))) {
+      const section = createEl('section');
+      container.insertBefore(section, run[0]);
+      for (const node of run) section.appendChild(node);
+    } else {
+      for (const node of run) node.remove();
+    }
+    run = [];
+  };
+  for (const child of Array.from(container.childNodes)) {
+    if (isBlockNode(child)) flush();
+    else run.push(child);
+  }
+  flush();
+}
+
+function normalizeWeChatNode(element: Element, isRoot: boolean): void {
+  const tag = tagOf(element);
+  if (tag === 'pre' || tag === 'code') return;
+  const children = Array.from(element.childNodes);
+  if (WECHAT_STRUCTURAL_TAGS.has(tag)) {
+    for (const child of children) if (isBlankText(child)) child.remove();
+  } else if (isRoot || children.some(isBlockNode)) {
+    // 微信按"完整保留空白"加载草稿，块与块之间的换行会各自变成一个空段落/空项。
+    children.forEach((child, index) => {
+      if (!isBlankText(child)) return;
+      const atEdge = index === 0 || index === children.length - 1;
+      if (atEdge || isBlockNode(children[index - 1]) || isBlockNode(children[index + 1])) child.remove();
+    });
+  }
+  if (WECHAT_BLOCK_ONLY_TAGS.has(tag)) wrapInlineRuns(element);
+  for (const child of Array.from(element.childNodes)) {
+    if (child.nodeType === 1) normalizeWeChatNode(child as Element, false);
+  }
+}
+
+/**
+ * 按微信公众号编辑器（ProseMirror）的 schema 规整正文结构：
+ * 1. 去掉列表、表格、引用和块之间的空白文本，否则会多出空列表项、空段落、空表格行；
+ * 2. li/td/th/blockquote 只接受块级内容，把其中连续的行内内容包进一个 section，
+ *    否则 <strong> 和后面的文字会被拆成两行。
+ */
+export function normalizeWeChatStructure(root: HTMLElement): void {
+  for (const artefact of Array.from(
+    root.querySelectorAll('.list-bullet, .list-collapse-indicator, .collapse-indicator'),
+  )) {
+    artefact.remove();
+  }
+  normalizeWeChatNode(root, true);
+}
+
+/** 中文全角标点不会出现在网址里，出现在末尾说明是正文标点被自动链接吞了进去。 */
+const TRAILING_LINK_PUNCTUATION = /[\u3000-\u303f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff65\u2018-\u201f\u2026]+$/;
+
+/**
+ * 拆掉链接末尾的全角标点。Obsidian 自动识别网址时会一直延伸到空格，
+ * 「https://mp.weixin.qq.com/s/xxx】」里的「】」会被当成网址的一部分，
+ * 微信校验公众号文章链接时会因此整篇拒收（错误码 45166）。
+ */
+export function splitTrailingLinkPunctuation(href: string): { url: string; trailing: string } {
+  let decoded = href;
+  try {
+    decoded = decodeURI(href);
+  } catch {
+    // 保持原样
+  }
+  const match = TRAILING_LINK_PUNCTUATION.exec(decoded);
+  if (!match) return { url: href, trailing: '' };
+  const trailing = match[0];
+  // 只从原始 href 末尾截掉，保留网址其余部分原有的编码。
+  for (const form of [trailing, encodeURI(trailing)]) {
+    if (href.toLowerCase().endsWith(form.toLowerCase())) {
+      return { url: href.slice(0, href.length - form.length), trailing };
+    }
+  }
+  return { url: href, trailing: '' };
+}
+
+function moveTrailingTextOutOfLink(anchor: HTMLElement, trailing: string): void {
+  let last: ChildNode | null = anchor.lastChild;
+  while (last && last.nodeType === 1) last = last.lastChild;
+  if (!last || last.nodeType !== 3) return;
+  const text = last.nodeValue ?? '';
+  if (!text.endsWith(trailing)) return;
+  last.nodeValue = text.slice(0, -trailing.length);
+  anchor.after(document.createTextNode(trailing));
+}
+
 export function serializeWeChatArticle(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement;
+  normalizeWeChatStructure(clone);
   const elements = [clone, ...Array.from(clone.querySelectorAll<HTMLElement>('*'))];
   for (const element of elements) {
     for (const attribute of Array.from(element.attributes)) {
@@ -676,7 +803,15 @@ export function serializeWeChatArticle(root: HTMLElement): string {
     }
     if (element.instanceOf(HTMLAnchorElement)) {
       const href = element.getAttribute('href') || '';
-      if (!/^(?:https?:|mailto:)/i.test(href)) element.removeAttribute('href');
+      if (!/^(?:https?:|mailto:)/i.test(href)) {
+        element.removeAttribute('href');
+      } else {
+        const { url, trailing } = splitTrailingLinkPunctuation(href);
+        if (trailing) {
+          element.setAttribute('href', url);
+          moveTrailingTextOutOfLink(element, trailing);
+        }
+      }
     }
     if (element.instanceOf(HTMLImageElement)) {
       const src = element.getAttribute('src') || '';

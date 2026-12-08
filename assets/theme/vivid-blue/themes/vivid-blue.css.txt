@@ -1,0 +1,399 @@
+/* 活力蓝（vivid-blue）：16px 舒朗书卷版（H24 水彩·紧凑白字 + B4 红字淡粉底 + C3 深色卡片三点代码块） */
+
+.wesight-wechat-template-vivid-blue {
+  display: block;
+  box-sizing: border-box;
+  padding: 16px 6px 48px;
+  background-color: #ffffff;
+  color: #333333;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  font-size: 16px;
+  line-height: 1.75;
+  letter-spacing: 0.5px;
+  text-align: left;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.wesight-wechat-template-vivid-blue p {
+  margin: 0 0 18px;
+  color: #333333;
+  font-size: 16px;
+  line-height: 1.75;
+  letter-spacing: 0.5px;
+  text-align: left;
+}
+
+/* H1：H1C 居中蓝字 */
+.wesight-wechat-template-vivid-blue h1 {
+  margin: 6px 0 20px;
+  font-size: 22px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: #3da9fc;
+  text-align: center;
+}
+
+/* H2：H24 水彩 · 紧凑白字（4 层 linear-gradient 展开字面值） */
+.wesight-wechat-template-vivid-blue h2 {
+  display: table;
+  margin: 38px 0 14px -4px;
+  padding: 3px 14px;
+  font-size: 19px;
+  line-height: 1.35;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  color: #ffffff;
+  text-align: left;
+  border-radius: 14px 6px 16px 8px / 9px 13px 8px 12px;
+  background-image: linear-gradient(90deg, rgba(18, 118, 214, 0.00) 4%, rgba(18, 118, 214, 0.40) 12%, rgba(18, 118, 214, 0.15) 50%, rgba(18, 118, 214, 0.45) 90%, rgba(18, 118, 214, 0.00) 97%), linear-gradient(90deg, rgba(61, 169, 252, 0.00) 0, rgba(61, 169, 252, 0.55) 3%, rgba(61, 169, 252, 0.92) 9%, rgba(61, 169, 252, 0.82) 45%, rgba(61, 169, 252, 0.94) 90%, rgba(61, 169, 252, 0.50) 97%, rgba(61, 169, 252, 0.00) 100%), linear-gradient(90deg, rgba(61, 169, 252, 0.00) 2%, rgba(61, 169, 252, 0.50) 8%, rgba(61, 169, 252, 0.35) 40%, rgba(61, 169, 252, 0.55) 85%, rgba(61, 169, 252, 0.00) 96%), linear-gradient(90deg, rgba(61, 169, 252, 0.00) 0, rgba(61, 169, 252, 0.45) 6%, rgba(61, 169, 252, 0.60) 55%, rgba(61, 169, 252, 0.40) 92%, rgba(61, 169, 252, 0.00) 100%);
+  background-size: 92% 9%, 100% 70%, 95% 22%, 98% 22%;
+  background-position: 40% 98%, 0 50%, 30% 0, 70% 100%;
+  background-repeat: no-repeat;
+}
+
+.wesight-wechat-template-vivid-blue .wesight-wechat-h2-tail {
+  display: none;
+}
+
+.wesight-wechat-template-vivid-blue h3 {
+  margin: 28px 0 10px;
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: 0.5px;
+  font-weight: 700;
+  color: #1f1f1f;
+  text-align: left;
+}
+
+.wesight-wechat-template-vivid-blue h4 {
+  margin: 22px 0 8px;
+  font-size: 16px;
+  line-height: 1.45;
+  font-weight: 700;
+  color: #1f1f1f;
+  text-align: left;
+}
+
+/* 列表 */
+.wesight-wechat-template-vivid-blue ul,
+.wesight-wechat-template-vivid-blue ol {
+  margin: 4px 0 20px;
+  padding-left: 32px;
+  color: #333333;
+  font-size: 16px;
+  line-height: 1.75;
+  letter-spacing: 0.5px;
+  text-align: left;
+}
+
+.wesight-wechat-template-vivid-blue ul {
+  list-style-type: disc;
+}
+
+.wesight-wechat-template-vivid-blue ol {
+  list-style-type: decimal;
+}
+
+.wesight-wechat-template-vivid-blue li {
+  margin: 0 0 8px;
+  color: #333333;
+}
+
+.wesight-wechat-template-vivid-blue li p {
+  margin: 0;
+}
+
+.wesight-wechat-template-vivid-blue li ul,
+.wesight-wechat-template-vivid-blue li ol {
+  margin: 6px 0 0;
+  padding-left: 32px;
+}
+
+/* 引用 */
+.wesight-wechat-template-vivid-blue blockquote {
+  margin: 22px 0;
+  padding: 14px 14px 14px 16px;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #595959;
+  border-left: 3px solid #3da9fc;
+  background-color: #f5f8fb;
+  text-align: left;
+}
+
+.wesight-wechat-template-vivid-blue blockquote p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #595959;
+}
+
+.wesight-wechat-template-vivid-blue blockquote p + p {
+  margin-top: 10px;
+}
+
+/* 链接 */
+.wesight-wechat-template-vivid-blue a {
+  color: #3da9fc;
+  text-decoration: none;
+  border-bottom: 1px solid #3da9fc;
+  overflow-wrap: anywhere;
+}
+
+/* B4 加粗：红字 + 淡粉底 */
+.wesight-wechat-template-vivid-blue strong {
+  font-weight: 700;
+  color: #ef4565;
+  background-color: #fff0f3;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+/* 强调色用蓝色并关闭中文伪斜体，避免方块汉字被推歪 */
+.wesight-wechat-template-vivid-blue em {
+  font-style: normal;
+  color: #3da9fc;
+}
+
+.wesight-wechat-template-vivid-blue del {
+  color: #737373;
+  text-decoration: line-through;
+}
+
+/* 分割线：克制的居中短细线 */
+.wesight-wechat-template-vivid-blue hr {
+  border: 0;
+  height: 1px;
+  width: 32%;
+  background-color: #e5e5e5;
+  margin: 36px auto;
+}
+
+/* 图片与图注 */
+.wesight-wechat-template-vivid-blue img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto 18px;
+  border-radius: 6px;
+  border: 1px solid #e3e7ec;
+}
+
+.wesight-wechat-template-vivid-blue figure {
+  margin: 0 0 22px;
+  padding: 0;
+  text-align: center;
+}
+
+.wesight-wechat-template-vivid-blue figure img {
+  margin: 0 auto 8px;
+}
+
+.wesight-wechat-template-vivid-blue figcaption {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: #737373;
+  text-align: center;
+}
+
+.wesight-wechat-template-vivid-blue img[alt='公式'] {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  height: auto;
+  margin: 0 2px;
+  border: 0;
+  border-radius: 0;
+}
+
+/* 表格：克制蓝灰，移动端紧凑内边距减少横向滚动 */
+.wesight-wechat-template-vivid-blue .wesight-wechat-table-wrap {
+  display: block;
+  width: 100%;
+  margin: 20px 0 22px;
+  overflow-x: auto;
+}
+
+.wesight-wechat-template-vivid-blue table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  border: 1px solid #e3e7ec;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #333333;
+  text-align: left;
+}
+
+.wesight-wechat-template-vivid-blue th {
+  padding: 9px 8px;
+  color: #1f1f1f;
+  background-color: #f5f8fb;
+  border-bottom: 2px solid #3da9fc;
+  font-weight: 700;
+  text-align: left;
+  word-break: break-word;
+}
+
+.wesight-wechat-template-vivid-blue td {
+  padding: 9px 8px;
+  color: #333333;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e3e7ec;
+  text-align: left;
+  vertical-align: top;
+  word-break: break-word;
+}
+
+.wesight-wechat-template-vivid-blue tbody tr:nth-child(even) td {
+  background-color: #fafbfc;
+}
+
+/* 行内代码（位于代码块规则之前，避免覆盖 pre code） */
+.wesight-wechat-template-vivid-blue code {
+  font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 0.86em;
+  background-color: #f3f5f7;
+  color: #3a4250;
+  padding: 2px 5px;
+  border-radius: 4px;
+  letter-spacing: 0;
+}
+
+/* C3 代码块：深色卡片 + 三点，完整覆盖行内代码样式 */
+.wesight-wechat-template-vivid-blue .wesight-wechat-code-section {
+  display: block;
+  margin: 20px 0 22px;
+  background-color: #1f2329;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.wesight-wechat-template-vivid-blue pre {
+  display: block;
+  margin: 0;
+  padding: 0 0 12px;
+  background-color: #1f2329;
+  color: #e6e9ee;
+  border: 0;
+  border-radius: 0;
+  overflow-x: auto;
+  text-align: left;
+  white-space: pre;
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) #1f2329;
+}
+
+.wesight-wechat-template-vivid-blue .wesight-wechat-code-header {
+  display: block;
+  margin: 0;
+  padding: 10px 14px 12px;
+  line-height: 1;
+  letter-spacing: 0;
+  background-color: #1f2329;
+}
+
+.wesight-wechat-template-vivid-blue .wesight-wechat-code-dot {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 12px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.wesight-wechat-template-vivid-blue .wesight-wechat-code-dot:nth-child(1) {
+  color: #ff5f56;
+}
+
+.wesight-wechat-template-vivid-blue .wesight-wechat-code-dot:nth-child(2) {
+  color: #ffbd2e;
+}
+
+.wesight-wechat-template-vivid-blue .wesight-wechat-code-dot:nth-child(3) {
+  color: #27c93f;
+}
+
+.wesight-wechat-template-vivid-blue pre code {
+  display: block;
+  margin: 0;
+  padding: 0 14px;
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  font-family: "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  letter-spacing: 0;
+  color: #e6e9ee;
+  white-space: pre;
+}
+
+/* 任务复选框 */
+.wesight-wechat-template-vivid-blue .wesight-wechat-task-checkbox {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: 15px;
+  line-height: 1;
+  color: #737373;
+}
+
+.wesight-wechat-template-vivid-blue .wesight-wechat-task-checkbox[data-checked='true'] {
+  color: #3da9fc;
+  font-weight: 700;
+}
+
+.wesight-wechat-template-vivid-blue .wesight-wechat-task-checkbox[data-checked='false'] {
+  color: #737373;
+}
+
+/* 脚注 */
+.wesight-wechat-template-vivid-blue .footnote-ref {
+  font-size: 12px;
+  line-height: 1;
+  vertical-align: super;
+  margin: 0 1px;
+}
+
+.wesight-wechat-template-vivid-blue .footnote-word,
+.wesight-wechat-template-vivid-blue .footnote-ref a {
+  color: #3da9fc;
+  text-decoration: none;
+  border-bottom: 0;
+}
+
+.wesight-wechat-template-vivid-blue .footnotes {
+  margin-top: 32px;
+  padding-top: 14px;
+  border-top: 1px solid #e3e7ec;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #737373;
+}
+
+.wesight-wechat-template-vivid-blue .footnotes hr {
+  display: none;
+}
+
+.wesight-wechat-template-vivid-blue .footnotes ol {
+  margin: 0;
+  padding-left: 30px;
+  font-size: 13px;
+  color: #737373;
+}
+
+.wesight-wechat-template-vivid-blue .footnotes li {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: #737373;
+}
+
+.wesight-wechat-template-vivid-blue .footnotes li p {
+  display: inline;
+  margin: 0;
+  font-size: 13px;
+  color: #737373;
+}

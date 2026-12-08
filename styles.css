@@ -8193,8 +8193,59 @@ button.wesight-share-primary-button.is-wechat:hover {
 }
 
 .wesight-wechat-theme-option-check {
-  margin-left: auto;
+  margin-left: 2px;
   color: #07b95b;
+}
+
+.wesight-wechat-theme-default-badge {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(61, 169, 252, 0.14);
+  color: #1d7ed6;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.wesight-wechat-theme-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin-left: auto;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-faint);
+  cursor: pointer;
+  opacity: 0.45;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.wesight-wechat-theme-option:hover .wesight-wechat-theme-pin,
+.wesight-wechat-theme-pin:focus-visible,
+.wesight-wechat-theme-pin.is-default {
+  opacity: 1;
+}
+
+.wesight-wechat-theme-pin:hover {
+  background: var(--background-modifier-hover);
+  color: #f59e0b;
+}
+
+.wesight-wechat-theme-pin.is-default {
+  color: #f59e0b;
+}
+
+.wesight-wechat-theme-pin svg {
+  width: 13px;
+  height: 13px;
+}
+
+.wesight-wechat-theme-pin.is-default svg {
+  fill: currentColor;
 }
 
 .wesight-wechat-publish-state {
@@ -8483,8 +8534,24 @@ button.wesight-share-primary-button.is-wechat:hover {
   color: #f59e0b;
 }
 
+.wesight-wechat-warnings-heading > span.is-tip {
+  border-color: rgba(61, 169, 252, 0.45);
+  color: #1d7ed6;
+}
+
+.wesight-wechat-warnings-push {
+  margin-left: auto;
+  padding: 4px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
 .wesight-wechat-warning-item.is-success svg {
   color: #07c160;
+}
+
+.wesight-wechat-warning-item.is-tip svg {
+  color: #3da9fc;
 }
 
 .wesight-wechat-preview-warnings > label {
@@ -8533,6 +8600,383 @@ button.wesight-share-primary-button.is-wechat:hover {
 
 .wesight-wechat-preview-article {
   color-scheme: light;
+}
+
+/* 手机端预览：按所选 iPhone 的逻辑分辨率画整机，屏幕里模拟微信内置浏览器打开图文的版式
+   （正文左右 16px 留白、标题 22px/1.4、信息栏 15px、正文默认 17px/1.6 两端对齐、图片不超过屏宽）。
+   尺寸变量由 wechatPhoneFrame.ts 写入，整机放不下时用 zoom 等比缩小。 */
+.wesight-wechat-preview-canvas-wrap.is-mobile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 16px 36px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.55), transparent 70%),
+    var(--background-secondary);
+}
+
+.theme-dark .wesight-wechat-preview-canvas-wrap.is-mobile {
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(255, 255, 255, 0.05), transparent 70%),
+    var(--background-secondary);
+}
+
+.wesight-phone {
+  --wesight-phone-bezel: 13px;
+  position: relative;
+  flex: 0 0 auto;
+  padding: var(--wesight-phone-bezel);
+  border-radius: calc(var(--wesight-phone-radius) + var(--wesight-phone-bezel));
+  background: #0c0c0e;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 0 0 1.5px #2b2d31,
+    0 0 0 3px #9ea2a9,
+    0 0 0 3.5px #5d6168,
+    0 30px 60px -18px rgba(15, 23, 42, 0.45),
+    0 14px 24px -12px rgba(15, 23, 42, 0.3);
+}
+
+.wesight-phone.is-home {
+  --wesight-phone-chin: 76px;
+  padding: var(--wesight-phone-chin) var(--wesight-phone-bezel);
+  border-radius: 58px;
+  background: linear-gradient(180deg, #f5f5f7, #e6e7ea);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.06),
+    0 0 0 2px #c9ccd1,
+    0 0 0 3px #a3a7ad,
+    0 30px 60px -18px rgba(15, 23, 42, 0.4),
+    0 14px 24px -12px rgba(15, 23, 42, 0.25);
+}
+
+.wesight-phone-button {
+  position: absolute;
+  width: 4px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #6b6f76, #b8bcc3 55%, #7d8188);
+}
+
+.wesight-phone-button.is-action,
+.wesight-phone-button.is-volume-up,
+.wesight-phone-button.is-volume-down {
+  left: -6.5px;
+}
+
+.wesight-phone-button.is-action { top: 13%; height: 3.6%; }
+.wesight-phone-button.is-volume-up { top: 20.5%; height: 7%; }
+.wesight-phone-button.is-volume-down { top: 29.5%; height: 7%; }
+
+.wesight-phone-button.is-power {
+  right: -6.5px;
+  top: 23%;
+  height: 11%;
+}
+
+.wesight-phone-screen {
+  position: relative;
+  display: flex;
+  width: var(--wesight-phone-width);
+  height: var(--wesight-phone-height);
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--wesight-phone-radius);
+  background: #fff;
+  color: rgba(0, 0, 0, 0.9);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+  /* 外框内侧的一圈细黑边，让屏幕和边框分开 */
+  box-shadow: 0 0 0 1px #000;
+}
+
+.wesight-phone.is-home .wesight-phone-screen {
+  box-shadow: 0 0 0 1.5px #1a1a1a;
+}
+
+.wesight-phone-status {
+  position: relative;
+  display: flex;
+  height: var(--wesight-phone-safe-top);
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 30px 0 44px;
+  background: #fff;
+  color: #000;
+}
+
+.wesight-phone.is-notch .wesight-phone-status {
+  padding: 4px 26px 0 38px;
+}
+
+.wesight-phone-time {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  font-variant-numeric: tabular-nums;
+}
+
+.wesight-phone-indicators {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.wesight-phone-indicators svg {
+  display: block;
+}
+
+.wesight-phone-island {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  width: 125px;
+  height: 37px;
+  transform: translateX(-50%);
+  border-radius: 20px;
+  background: #000;
+}
+
+.wesight-phone-notch {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 162px;
+  height: 32px;
+  transform: translateX(-50%);
+  border-radius: 0 0 22px 22px;
+  background: #000;
+}
+
+.wesight-phone.is-home .wesight-phone-status {
+  padding: 0 7px;
+}
+
+.wesight-phone.is-home .wesight-phone-time {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 12px;
+}
+
+.wesight-phone.is-home .wesight-phone-indicators {
+  margin-left: auto;
+  transform: scale(0.78);
+  transform-origin: right center;
+}
+
+.wesight-phone-forehead,
+.wesight-phone-chin {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  height: var(--wesight-phone-chin);
+  align-items: center;
+  justify-content: center;
+}
+
+.wesight-phone-forehead { top: 0; gap: 16px; }
+.wesight-phone-chin { bottom: 0; }
+
+.wesight-phone-camera {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #3b4a63, #0d1017 70%);
+}
+
+.wesight-phone-speaker {
+  width: 52px;
+  height: 6px;
+  border-radius: 3px;
+  background: #bfc2c7;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.18);
+}
+
+.wesight-phone-home-button {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f2f3f5, #e4e5e8);
+  box-shadow: inset 0 0 0 2px #c3c6cb, inset 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.wesight-phone-nav {
+  display: flex;
+  height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px;
+  background: #fff;
+  color: rgba(0, 0, 0, 0.9);
+}
+
+.wesight-phone-nav > span {
+  display: inline-flex;
+}
+
+.wesight-phone-nav svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.8;
+}
+
+.wesight-phone-scroller {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #fff;
+  scrollbar-width: none;
+}
+
+.wesight-phone-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.wesight-phone-toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 18px;
+  padding: 8px 16px calc(8px + var(--wesight-phone-safe-bottom));
+  border-top: 0.5px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.wesight-phone-comment {
+  display: flex;
+  height: 34px;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  padding: 0 14px;
+  border-radius: 17px;
+  background: #f3f3f3;
+  color: rgba(0, 0, 0, 0.35);
+  font-size: 14px;
+}
+
+.wesight-phone-actions {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.wesight-phone-actions > span {
+  display: inline-flex;
+}
+
+.wesight-phone-actions svg {
+  width: 21px;
+  height: 21px;
+  stroke-width: 1.6;
+}
+
+.wesight-phone-home-indicator {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: 36%;
+  height: 5px;
+  transform: translateX(-50%);
+  border-radius: 3px;
+  background: #000;
+  pointer-events: none;
+}
+
+.wesight-wechat-mobile-meta {
+  padding: 20px 16px 0;
+}
+
+.wesight-wechat-mobile-title {
+  margin: 0 0 14px;
+  color: rgba(0, 0, 0, 0.9);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0.3px;
+  word-wrap: break-word;
+}
+
+.wesight-wechat-mobile-byline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 10px;
+  margin-bottom: 22px;
+  color: rgba(0, 0, 0, 0.3);
+  font-size: 15px;
+  line-height: 20px;
+}
+
+.wesight-wechat-mobile-byline > .is-empty {
+  display: none;
+}
+
+.wesight-wechat-mobile-author {
+  color: rgba(0, 0, 0, 0.3);
+}
+
+.wesight-wechat-mobile-account {
+  color: #576b95;
+}
+
+.wesight-phone .wesight-wechat-preview-canvas {
+  width: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0 16px 40px;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  box-shadow: none;
+  box-sizing: border-box;
+  /* 超出屏宽的内容（如列数多的表格）改为可横向滚动，而不是被悄悄裁掉 */
+  overflow-x: auto;
+}
+
+.wesight-phone .wesight-wechat-preview-article {
+  color: rgba(0, 0, 0, 0.9);
+  font-size: 17px;
+  line-height: 1.6;
+  text-align: justify;
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+.wesight-phone .wesight-wechat-preview-article img,
+.wesight-phone .wesight-wechat-preview-article video,
+.wesight-phone .wesight-wechat-preview-article svg {
+  max-width: 100% !important;
+  height: auto !important;
+}
+
+.wesight-phone .wesight-wechat-preview-article pre,
+.wesight-phone .wesight-wechat-preview-article table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.wesight-wechat-preview-summary > .wesight-wechat-preview-device-toggle {
+  width: 32px;
+  height: 32px;
+  justify-content: center;
+  padding: 0;
+  border-radius: var(--radius-s);
+}
+
+.wesight-wechat-preview-summary > .wesight-wechat-preview-device-toggle.is-active {
+  color: #07c160;
+}
+
+.wesight-wechat-preview-summary > .wesight-wechat-preview-phone-select {
+  max-width: 190px;
+  height: 28px;
+  font-size: 12px;
 }
 
 .wesight-wechat-preview-article-pending {

@@ -88,13 +88,14 @@
 
 .wesight-wechat-template-canghe-cyan ul {
   margin-bottom: 8px;
+  padding-left: 32px;
   color: #595959;
   font-size: 15px;
   list-style-type: circle;
 }
 
 .wesight-wechat-template-canghe-cyan ol {
-  padding: 8px 8px;
+  padding: 8px 8px 8px 32px;
   color: #595959;
   font-size: 15px;
   font-family: Optima-Regular, PingFangSC-light;
@@ -211,9 +212,12 @@
   position: relative;
   color: #abb2bf;
   background-color: #282c34;
-  border-radius: 5px;
+  border-radius: 0;
   overflow-x: auto;
   white-space: pre;
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.25) #282c34;
 }
 
 .wesight-wechat-template-canghe-cyan pre code {
@@ -283,22 +287,23 @@
 }
 
 .wesight-wechat-template-canghe-cyan .wesight-wechat-code-section {
-  display: flex;
+  display: block;
   border: 1px solid rgb(60, 66, 84);
-  background-color: rgb(39, 44, 54);
+  background-color: #282c34;
   border-radius: 8px;
+  overflow: hidden;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
 .wesight-wechat-template-canghe-cyan .wesight-wechat-code-header {
   display: block;
   height: 30px;
+  margin: 0;
   padding-left: 12px;
   line-height: 30px;
   letter-spacing: 0;
   background-color: #282c34;
-  border-radius: 5px 5px 0 0;
-  margin-bottom: -7px;
+  border-radius: 0;
 }
 
 .wesight-wechat-template-canghe-cyan .wesight-wechat-code-header span {
