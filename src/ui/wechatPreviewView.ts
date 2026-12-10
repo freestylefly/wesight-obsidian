@@ -50,6 +50,12 @@ import {
   withWeChatSnapshotMetadata,
 } from '../wechat/snapshot';
 import { persistWeChatCover } from '../wechat/coverPersistence';
+import {
+  contentImageAssetHash,
+  contentImageCacheKey,
+  rememberContentImageUrl,
+} from '../wechat/contentImageCache';
+import { uploadContentImagesWithPool } from '../wechat/contentImageUpload';
 import type {
   WeChatAssetDraft,
   WeChatConnectionState,
@@ -159,6 +165,7 @@ export class WeChatPreviewView extends ItemView {
   private articleStats: ArticleStatsResult | null = null;
   private articleStatsError: string | null = null;
   private articleStatsLoading = false;
+  private operationLabelEl: HTMLSpanElement | null = null;
   private articleStatsUpdatedAt: Date | null = null;
   private articleStatsRequestId = 0;
 
@@ -613,6 +620,7 @@ export class WeChatPreviewView extends ItemView {
 
   private render(): void {
     const { contentEl } = this;
+    this.operationLabelEl = null;
     contentEl.empty();
     contentEl.addClass('wesight-wechat-preview-view');
     this.renderHeader(contentEl);
@@ -1374,7 +1382,7 @@ export class WeChatPreviewView extends ItemView {
     if (this.operation) {
       state.addClass('is-loading');
       setIcon(stateIcon, 'loader-circle');
-      state.createSpan({ text: this.operation });
+      this.operationLabelEl = state.createSpan({ text: this.operation });
     } else if (themeNeedsGeneration) {
       setIcon(stateIcon, 'sparkles');
       state.createSpan({ text: '主题待重新生成' });
@@ -2426,8 +2434,7 @@ export class WeChatPreviewView extends ItemView {
     try {
       const uploadedUrls = await this.uploadContentImages(snapshot);
 
-      this.operation = `正在生成 ${this.currentThemeLabel()} 正文…`;
-      this.render();
+      this.updateOperationStatus(`正在生成 ${this.currentThemeLabel()} 正文…`);
       const article = hidden.createDiv();
       await renderWeChatArticle(this.app, this, snapshot, article, {
         uploadedUrls,
@@ -2435,11 +2442,8 @@ export class WeChatPreviewView extends ItemView {
         templateTheme,
       });
       await replaceFormulaSvgs(article, async (asset) => {
-        this.operation = '正在上传公式图片…';
-        this.render();
-        const result = await this.options.api.uploadAsset('content', asset);
-        if (!result.url) throw new Error('公式图片上传失败');
-        return result.url;
+        this.updateOperationStatus('正在上传公式图片…');
+        return this.uploadSingleContentAssetWithCache(asset, '公式图片上传失败');
       }, templateTheme);
       const content = serializeWeChatArticle(article);
       const thumbMediaId = await this.resolveCoverMediaId(snapshot);
@@ -2459,8 +2463,7 @@ export class WeChatPreviewView extends ItemView {
           : { onlyFansCanComment: snapshot.onlyFansCanComment }),
       };
 
-      this.operation = existing ? '正在更新公众号草稿…' : '正在创建公众号草稿…';
-      this.render();
+      this.updateOperationStatus(existing ? '正在更新公众号草稿…' : '正在创建公众号草稿…');
       const draft = existing
         ? await this.options.api.updateDraft(existing.id, payload, publishIdempotencyKey)
         : await this.options.api.createDraft(payload, publishIdempotencyKey);
@@ -2495,14 +2498,14 @@ export class WeChatPreviewView extends ItemView {
       ? snapshot.assets.find((asset) => asset.token === snapshot.coverAssetToken)
       : snapshot.assets[0];
     if (selected) {
-      this.operation = '正在上传文章封面…';
-      this.render();
+      this.updateOperationStatus('正在上传文章封面…');
       const result = await this.options.api.uploadAsset('cover', selected);
       if (result.mediaId) return result.mediaId;
     }
     if (this.connection?.defaultCoverMediaId) return this.connection.defaultCoverMediaId;
     throw new Error('文章没有可用封面，请选择封面或在发布平台设置默认封面');
   }
+
 
   private async writePublishState(draft: WeChatDraftState): Promise<void> {
     if (!this.file) return;
@@ -2516,27 +2519,84 @@ export class WeChatPreviewView extends ItemView {
   }
 
 
+  /** 局部更新操作状态文案，避免上传每张图时清空重建整页预览 DOM。 */
+  private updateOperationStatus(label: string): void {
+    this.operation = label;
+    if (this.operationLabelEl && this.operationLabelEl.isConnected) {
+      this.operationLabelEl.textContent = label;
+      return;
+    }
+    this.render();
+  }
+
+  private async uploadSingleContentAssetWithCache(
+    asset: WeChatAssetDraft,
+    fallbackError: string,
+  ): Promise<string> {
+    const appId = this.connection?.appId || this.connection?.id || '';
+    const cacheKey = appId ? contentImageCacheKey(appId, contentImageAssetHash(asset)) : '';
+    const settings = this.options.getSettings();
+    const cached = cacheKey ? settings.wechatContentImageCache?.[cacheKey] : undefined;
+    if (cached) {
+      settings.wechatContentImageCache = rememberContentImageUrl(
+        settings.wechatContentImageCache ?? {},
+        cacheKey,
+        cached.url,
+      );
+      await this.options.saveSettings();
+      return cached.url;
+    }
+    const result = await this.options.api.uploadAsset('content', asset);
+    if (!result.url) throw new Error(fallbackError);
+    if (cacheKey) {
+      settings.wechatContentImageCache = rememberContentImageUrl(
+        settings.wechatContentImageCache ?? {},
+        cacheKey,
+        result.url,
+      );
+      await this.options.saveSettings();
+    }
+    return result.url;
+  }
+
   private async uploadContentImages(
     snapshot: WeChatPreviewSnapshot,
   ): Promise<Map<string, string>> {
-    const uploadedUrls = new Map<string, string>();
     const contentAssets = snapshot.assets.filter((asset) => snapshot.markdown.includes(asset.token));
-    for (let index = 0; index < contentAssets.length; index += 1) {
-      const asset = contentAssets[index];
-      this.operation = `正在上传正文图片 ${index + 1}/${contentAssets.length}…`;
-      this.render();
-      try {
-        const result = await this.options.api.uploadAsset('content', asset);
-        if (!result.url) throw new Error('上传后没有返回地址');
-        uploadedUrls.set(asset.token, result.url);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : '上传失败';
-        throw new Error(
-          `正文图片 ${index + 1}/${contentAssets.length}“${asset.fileName}”上传失败：${message}`,
-        );
+    if (!contentAssets.length) return new Map();
+
+    const appId = this.connection?.appId || this.connection?.id || '';
+    const settings = this.options.getSettings();
+    let cacheDirty = false;
+    try {
+      const result = await uploadContentImagesWithPool({
+        assets: contentAssets,
+        appId,
+        cache: settings.wechatContentImageCache ?? {},
+        upload: async (asset) => {
+          const uploaded = await this.options.api.uploadAsset('content', asset);
+          if (!uploaded.url) throw new Error('上传后没有返回地址');
+          return uploaded.url;
+        },
+        onProgress: (completed, total) => {
+          const display = Math.min(completed + 1, total);
+          this.updateOperationStatus(
+            completed >= total
+              ? `正文图片已上传 ${total}/${total}`
+              : `正在上传正文图片 ${display}/${total}…`,
+          );
+        },
+        onCacheChange: (nextCache) => {
+          settings.wechatContentImageCache = nextCache;
+          cacheDirty = true;
+        },
+      });
+      return result.uploadedUrls;
+    } finally {
+      if (cacheDirty) {
+        await this.options.saveSettings();
       }
     }
-    return uploadedUrls;
   }
 
   private async copyToClipboard(): Promise<void> {
@@ -2566,8 +2626,7 @@ export class WeChatPreviewView extends ItemView {
     try {
       const uploadedUrls = await this.uploadContentImages(snapshot);
 
-       this.operation = `正在生成 ${this.currentThemeLabel()} 正文…`;
-      this.render();
+      this.updateOperationStatus(`正在生成 ${this.currentThemeLabel()} 正文…`);
       const article = hidden.createDiv();
       await renderWeChatArticle(this.app, this, snapshot, article, {
         uploadedUrls,
@@ -2575,11 +2634,8 @@ export class WeChatPreviewView extends ItemView {
         templateTheme,
       });
       await replaceFormulaSvgs(article, async (asset) => {
-        this.operation = '正在上传公式图片…';
-        this.render();
-        const result = await this.options.api.uploadAsset('content', asset);
-        if (!result.url) throw new Error('公式图片上传失败');
-        return result.url;
+        this.updateOperationStatus('正在上传公式图片…');
+        return this.uploadSingleContentAssetWithCache(asset, '公式图片上传失败');
       }, templateTheme);
       const content = serializeWeChatArticle(article);
       await navigator.clipboard.write([new ClipboardItem({

@@ -14,6 +14,7 @@ import {
 } from 'obsidian';
 
 import { DEFAULT_SETTINGS, type WeSightObsidianSettings } from './types';
+import { normalizeContentImageCache } from './wechat/contentImageCache';
 import { KNOWLEDGE_BRAIN_VISIBLE } from './featureFlags';
 import { KnowledgeBrain } from './knowledgeBrain/service';
 import { KnowledgeBrainEntitlementService } from './knowledgeBrain/entitlement';
@@ -879,6 +880,7 @@ function normalizeSettings(value: Partial<WeSightObsidianSettings> | null | unde
     wechatCustomThemeDescription: typeof value?.wechatCustomThemeDescription === 'string'
       ? value.wechatCustomThemeDescription
       : '',
+    wechatContentImageCache: normalizeContentImageCache(value?.wechatContentImageCache),
     multiPublishPlatforms: Array.isArray(value?.multiPublishPlatforms)
       ? MULTI_PLATFORM_IDS.filter(platformId => value.multiPublishPlatforms?.includes(platformId))
       : [...DEFAULT_SETTINGS.multiPublishPlatforms],
