@@ -1,4 +1,5 @@
 import type { CatalogModel } from './ciyuan/catalog';
+import type { WeChatContentImageCache } from './wechat/contentImageCache';
 import type { WeChatThemeId } from './wechat/themes';
 import type { MultiPlatformId, MultiPublishPairing } from './multiPublish/types';
 
@@ -313,6 +314,8 @@ export interface WeSightObsidianSettings {
 wechatCustomThemeName: string;
 /** Style brief used to regenerate the reusable AI-generated WeChat theme. */
 wechatCustomThemeDescription: string;
+  /** Uploaded WeChat article image URLs keyed by `${appId}:${contentHash}`, so unchanged content images are reused. */
+  wechatContentImageCache: WeChatContentImageCache;
   /** Last selected destinations in the local multi-platform publisher. */
   multiPublishPlatforms: MultiPlatformId[];
   /** Browser extension identity and shared HMAC secret for the loopback bridge. */
@@ -365,6 +368,7 @@ export const DEFAULT_SETTINGS: WeSightObsidianSettings = {
   wechatThemeId: 'canghe-style-tes',
 wechatCustomThemeName: '',
 wechatCustomThemeDescription: '',
+  wechatContentImageCache: {},
   multiPublishPlatforms: ['zhihu'],
   multiPublishPairing: null,
 };
