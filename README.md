@@ -15,6 +15,7 @@ WeSight detects existing executables from the configured path, the system path, 
 
 Use **版本更新说明** in the avatar menu or general settings to read recent release notes offline.
 
+- [1.6.3](docs/releases/1.6.3.md) — detect the bundled Codex CLI in both newer and older ChatGPT and Codex desktop apps on macOS.
 - [1.6.2](docs/releases/1.6.2.md) — set a default author and comment permissions for WeChat drafts, with per-article overrides in the preview.
 - [1.6.1](docs/releases/1.6.1.md) — Antigravity sends immediately when already signed in; the sign-in check re-runs in the background.
 - [1.6.0](docs/releases/1.6.0.md) — Antigravity engine: detects the local `agy` CLI and signs in through the browser with an authorization code.

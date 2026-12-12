@@ -1,7 +1,7 @@
 {
   "id": "wesight",
   "name": "WeSight",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "minAppVersion": "1.11.4",
   "description": "Run Claude Code, Codex, OpenCode, and Antigravity as local AI collaborators inside your vault.",
   "author": "WeSight",

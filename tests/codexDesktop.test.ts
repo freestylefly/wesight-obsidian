@@ -13,8 +13,8 @@ function bundledPath(appRoot: string): string {
   return path.join(appRoot, 'resources/codex');
 }
 
-function makeCodexBundle(appRoot: string, version: string): string {
-  const binary = bundledPath(appRoot);
+function makeCodexBundle(appRoot: string, version: string, relativePath?: string): string {
+  const binary = relativePath ? path.join(appRoot, relativePath) : bundledPath(appRoot);
   fs.mkdirSync(path.dirname(binary), { recursive: true });
   fs.writeFileSync(binary, `#!/bin/sh\necho "codex-cli ${version}"\n`, { mode: 0o755 });
   return binary;
@@ -28,6 +28,7 @@ describe('codexDesktop', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -42,6 +43,33 @@ describe('codexDesktop', () => {
     const env = { WESIGHT_CODEX_DESKTOP_ROOTS: appRoot };
     expect(codexDesktopBinaryCandidates(env)).toEqual([binary]);
     expect(resolveCodexDesktopBinary(env)).toBe(binary);
+  });
+
+  describe('macOS desktop bundles', () => {
+    beforeEach(() => {
+      vi.stubGlobal('process', Object.create(process, { platform: { value: 'darwin' } }));
+    });
+
+    const launcher = 'Contents/Resources/codex-cli/bin/codex';
+
+    test('finds the new launcher without the legacy binary and deduplicates overrides', () => {
+      const root = path.join(tempDir, 'ChatGPT.app');
+      const binary = makeCodexBundle(root, '0.177.1', launcher);
+      expect(resolveCodexDesktopBinary({ WESIGHT_CODEX_DESKTOP_ROOTS: root })).toBe(binary);
+      expect(codexDesktopBinaryCandidates({
+        WESIGHT_CODEX_DESKTOP_ROOTS: [root, binary].join(path.delimiter),
+      })).toEqual([binary]);
+    });
+
+    test('keeps the old binary available when the new launcher is not executable', () => {
+      const root = path.join(tempDir, 'Codex.app');
+      const legacy = makeCodexBundle(root, '0.146.0');
+      const binary = makeCodexBundle(root, '0.177.1', launcher);
+      const env = { WESIGHT_CODEX_DESKTOP_ROOTS: root };
+      expect(codexDesktopBinaryCandidates(env)).toEqual([binary, legacy]);
+      fs.chmodSync(binary, 0o644);
+      expect(resolveCodexDesktopBinary(env)).toBe(legacy);
+    });
   });
 
   test('picks the newest CLI across several desktop apps', () => {

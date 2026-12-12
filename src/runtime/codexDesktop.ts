@@ -44,32 +44,27 @@ export function codexDesktopAppRoots(env: NodeJS.ProcessEnv = process.env): stri
   ];
 }
 
-/** Resolves the bundled Codex CLI path for a given app root (or direct binary). */
-function bundledBinaryForRoot(root: string): string {
+/** Possible bundled Codex CLI paths for a given app root (or direct binary). */
+function bundledBinariesForRoot(root: string): string[] {
   // An override may point straight at a binary rather than an .app/root dir.
-  if (fileExists(root)) return root;
+  if (fileExists(root)) return [root];
   if (process.platform === 'darwin') {
-    return path.join(root, 'Contents', 'Resources', 'codex');
+    const resources = path.join(root, 'Contents', 'Resources');
+    return [
+      path.join(resources, 'codex-cli', 'bin', 'codex'),
+      path.join(resources, 'codex'),
+    ];
   }
   if (process.platform === 'win32') {
-    return path.join(root, 'resources', 'codex.exe');
+    return [path.join(root, 'resources', 'codex.exe')];
   }
-  return path.join(root, 'resources', 'codex');
+  return [path.join(root, 'resources', 'codex')];
 }
 
 /** Existing, executable Codex CLI binaries bundled in a desktop app. */
 export function codexDesktopBinaryCandidates(env: NodeJS.ProcessEnv = process.env): string[] {
-  const seen = new Set<string>();
-  const candidates: string[] = [];
-  for (const root of codexDesktopAppRoots(env)) {
-    const binary = bundledBinaryForRoot(root);
-    if (seen.has(binary)) continue;
-    seen.add(binary);
-    if (executableFileExists(binary)) {
-      candidates.push(binary);
-    }
-  }
-  return candidates;
+  const paths = codexDesktopAppRoots(env).flatMap(bundledBinariesForRoot);
+  return [...new Set(paths)].filter(executableFileExists);
 }
 
 /** Numeric sort key for a `codex-cli 0.146.0-alpha.9.2` style version string. */
