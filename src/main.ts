@@ -48,6 +48,11 @@ import { WeiboPostDraftStore } from './weiboPost/store';
 import { JikePostDraftStore } from './jikePost/store';
 import { WeChatCloudApi } from './wechat/cloudApi';
 import { WeChatThemeService } from './wechat/themeService';
+import {
+  DEFAULT_WECHAT_COMMENT_MODE,
+  isWeChatCommentMode,
+  normalizeWeChatDefaultAuthor,
+} from './wechat/defaults';
 import { DEFAULT_WECHAT_THEME_ID, isWeChatThemeId } from './wechat/themes';
  import { TemplateThemeService } from './wechat/templateThemeService';
 import { obsidianTemplateThemeAdapter } from './wechat/templateThemeAdapter';
@@ -676,6 +681,12 @@ export default class WeSightPlugin extends Plugin {
         void view.onOpen();
       }
     }
+    for (const leaf of this.app.workspace.getLeavesOfType(WESIGHT_WECHAT_PREVIEW_VIEW_TYPE)) {
+      const view = leaf.view;
+      if (view instanceof WeChatPreviewView) {
+        view.refreshSettingsDisplay();
+      }
+    }
   }
 
 
@@ -873,6 +884,10 @@ function normalizeSettings(value: Partial<WeSightObsidianSettings> | null | unde
     wechatThemeId: isWeChatThemeId(value?.wechatThemeId)
       ? value.wechatThemeId
       : DEFAULT_WECHAT_THEME_ID,
+    wechatDefaultAuthor: normalizeWeChatDefaultAuthor(value?.wechatDefaultAuthor),
+    wechatDefaultCommentMode: isWeChatCommentMode(value?.wechatDefaultCommentMode)
+      ? value.wechatDefaultCommentMode
+      : DEFAULT_WECHAT_COMMENT_MODE,
     wechatCustomThemeName: typeof value?.wechatCustomThemeName === 'string'
       ? value.wechatCustomThemeName
       : '',

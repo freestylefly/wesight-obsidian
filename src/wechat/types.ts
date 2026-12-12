@@ -1,5 +1,9 @@
 export const WECHAT_RENDERER_VERSION = 'canghe-style-wechat-v2';
 
+export type WeChatCommentMode = 'closed' | 'all' | 'fans';
+
+export type WeChatArticleCommentOverride = 'default' | WeChatCommentMode;
+
 export interface WeChatConnectionState {
   id: string;
   displayName: string;

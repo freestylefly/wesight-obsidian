@@ -84,7 +84,7 @@ function hashBytes(value: ArrayBuffer | string): string {
     .digest('hex');
 }
 
-function stringMetadata(
+export function readWeChatFrontmatterString(
   frontmatter: Record<string, unknown> | undefined,
   ...keys: string[]
 ): string {
@@ -95,7 +95,7 @@ function stringMetadata(
   return '';
 }
 
-function booleanMetadata(
+export function readWeChatFrontmatterBoolean(
   frontmatter: Record<string, unknown> | undefined,
   ...keys: string[]
 ): boolean | undefined {
@@ -248,7 +248,7 @@ export async function buildWeChatSnapshot(app: App, file: TFile): Promise<WeChat
   }
   markdown = await replaceRemoteImages(markdown, assets, warnings);
 
-  const cover = stringMetadata(frontmatter, 'cover', '封面');
+  const cover = readWeChatFrontmatterString(frontmatter, 'cover', '封面');
   let coverAssetToken: string | null = null;
   if (cover) {
     try {
@@ -274,16 +274,16 @@ export async function buildWeChatSnapshot(app: App, file: TFile): Promise<WeChat
 
   const prepared: Omit<WeChatPreviewSnapshot, 'contentHash' | 'themeSourceHash'> = {
     sourcePath: file.path,
-    title: stringMetadata(frontmatter, 'title', '标题') || share.title,
-    author: stringMetadata(frontmatter, 'author', '作者'),
-    digest: stringMetadata(frontmatter, 'digest', '摘要'),
-    contentSourceUrl: stringMetadata(frontmatter, 'content_source_url', '原文地址'),
-    needOpenComment: booleanMetadata(frontmatter, 'need_open_comment', '打开评论'),
-    onlyFansCanComment: booleanMetadata(frontmatter, 'only_fans_can_comment', '仅粉丝可评论'),
+    title: readWeChatFrontmatterString(frontmatter, 'title', '标题') || share.title,
+    author: readWeChatFrontmatterString(frontmatter, 'author', '作者'),
+    digest: readWeChatFrontmatterString(frontmatter, 'digest', '摘要'),
+    contentSourceUrl: readWeChatFrontmatterString(frontmatter, 'content_source_url', '原文地址'),
+    needOpenComment: readWeChatFrontmatterBoolean(frontmatter, 'need_open_comment', '打开评论'),
+    onlyFansCanComment: readWeChatFrontmatterBoolean(frontmatter, 'only_fans_can_comment', '仅粉丝可评论'),
     markdown,
     assets: Array.from(assets.values()),
     warnings,
-    thumbMediaId: stringMetadata(frontmatter, 'thumb_media_id', '封面素材ID'),
+    thumbMediaId: readWeChatFrontmatterString(frontmatter, 'thumb_media_id', '封面素材ID'),
     coverAssetToken,
     rendererVersion: WECHAT_RENDERER_VERSION,
   };
@@ -296,7 +296,10 @@ export async function buildWeChatSnapshot(app: App, file: TFile): Promise<WeChat
 
 export function withWeChatSnapshotMetadata(
   snapshot: WeChatPreviewSnapshot,
-  values: Pick<WeChatPreviewSnapshot, 'title' | 'author' | 'digest'>,
+  values: Pick<WeChatPreviewSnapshot, 'title' | 'author' | 'digest'> & {
+    needOpenComment?: boolean;
+    onlyFansCanComment?: boolean;
+  },
 ): WeChatPreviewSnapshot {
   const prepared: Omit<WeChatPreviewSnapshot, 'contentHash' | 'themeSourceHash'> = {
     sourcePath: snapshot.sourcePath,
@@ -304,8 +307,12 @@ export function withWeChatSnapshotMetadata(
     author: values.author.trim(),
     digest: values.digest.trim(),
     contentSourceUrl: snapshot.contentSourceUrl,
-    needOpenComment: snapshot.needOpenComment,
-    onlyFansCanComment: snapshot.onlyFansCanComment,
+    needOpenComment: values.needOpenComment !== undefined
+      ? values.needOpenComment
+      : snapshot.needOpenComment,
+    onlyFansCanComment: values.onlyFansCanComment !== undefined
+      ? values.onlyFansCanComment
+      : snapshot.onlyFansCanComment,
     markdown: snapshot.markdown,
     assets: snapshot.assets,
     warnings: snapshot.warnings,

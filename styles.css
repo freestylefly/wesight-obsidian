@@ -8356,7 +8356,9 @@ button.wesight-share-primary-button.is-wechat:hover {
   resize: vertical;
 }
 
-.wesight-wechat-metadata-fields input {
+.wesight-wechat-metadata-fields input,
+.wesight-wechat-metadata-fields select {
+  width: 100%;
   min-height: 44px;
   padding: 6px 10px;
   border-radius: 7px;

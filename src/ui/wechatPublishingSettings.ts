@@ -2,6 +2,11 @@ import { App, Notice, Setting, setIcon } from 'obsidian';
 
 import { CloudAuthService } from '../share/cloudAuth';
 import { WeChatCloudApi } from '../wechat/cloudApi';
+import {
+  isWeChatCommentMode,
+  WECHAT_COMMENT_MODE_LABELS,
+  WECHAT_COMMENT_MODES,
+} from '../wechat/defaults';
 import type {
   WeChatAssetDraft,
   WeChatConnectionState,
@@ -70,7 +75,8 @@ export class WeChatPublishingSettings {
     }
     this.renderEgress(section);
     this.renderConnectionForm(section);
-   if (this.connection) this.renderConnectedTools(section);
+    if (this.connection) this.renderConnectedTools(section);
+    else this.renderPublishingDefaults(section);
   }
 
   private async load(): Promise<void> {
@@ -184,6 +190,8 @@ export class WeChatPublishingSettings {
         .setButtonText(this.connection?.defaultCoverMediaId ? '更换封面' : '上传封面')
         .onClick(() => this.chooseDefaultCover()));
 
+    this.renderPublishingDefaults(section);
+
     new Setting(section)
       .addButton(button => button
         .setButtonText('重新验证')
@@ -192,6 +200,47 @@ export class WeChatPublishingSettings {
         .setWarning()
         .setButtonText('断开连接')
         .onClick(() => void this.disconnect()));
+  }
+
+  private renderPublishingDefaults(section: HTMLElement): void {
+    const settings = this.options.getSettings();
+    new Setting(section)
+      .setName('默认作者')
+      .setDesc('文章未在 frontmatter 中指定作者时自动使用（微信限制不超过 16 字）。')
+      .addText(text => {
+        text.inputEl.maxLength = 64;
+        text
+          .setPlaceholder('例如：苍何')
+          .setValue(settings.wechatDefaultAuthor)
+          .onChange(value => {
+            settings.wechatDefaultAuthor = value;
+            void this.options.saveSettings();
+          });
+        text.inputEl.addEventListener('blur', () => {
+          const trimmed = settings.wechatDefaultAuthor.trim();
+          if (trimmed !== settings.wechatDefaultAuthor) {
+            settings.wechatDefaultAuthor = trimmed;
+            text.setValue(trimmed);
+            void this.options.saveSettings();
+          }
+        });
+      });
+
+    new Setting(section)
+      .setName('默认留言')
+      .setDesc('同步草稿时的默认留言设置，可在预览页单篇覆盖（需公众号已开通留言功能）。')
+      .addDropdown(dropdown => {
+        for (const mode of WECHAT_COMMENT_MODES) {
+          dropdown.addOption(mode, WECHAT_COMMENT_MODE_LABELS[mode]);
+        }
+        dropdown
+          .setValue(settings.wechatDefaultCommentMode)
+          .onChange(value => {
+            if (!isWeChatCommentMode(value)) return;
+            settings.wechatDefaultCommentMode = value;
+            void this.options.saveSettings();
+          });
+      });
   }
 
   private async saveConnection(): Promise<void> {

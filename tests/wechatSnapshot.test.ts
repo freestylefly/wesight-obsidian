@@ -11,7 +11,11 @@ import type { App } from 'obsidian';
 import { requestUrl, TFile } from 'obsidian';
 
 import { buildShareSnapshot } from '../src/share/snapshot';
-import { buildWeChatSnapshot, withWeChatSnapshotCover } from '../src/wechat/snapshot';
+import {
+  buildWeChatSnapshot,
+  withWeChatSnapshotCover,
+  withWeChatSnapshotMetadata,
+} from '../src/wechat/snapshot';
 import type { WeChatPreviewSnapshot } from '../src/wechat/types';
 
 const CDN_IMAGE_URL = 'https://cdn.canghecode.com/blog/20260728152934.png';
@@ -199,5 +203,45 @@ describe('WeChat snapshot remote images', () => {
     expect(updated.warnings).toEqual([]);
     expect(updated.contentHash).not.toBe(snapshot.contentHash);
     expect(updated.themeSourceHash).not.toBe(snapshot.themeSourceHash);
+  });
+
+  test('updates author and comment flags in snapshot metadata without changing themeSourceHash', () => {
+    const snapshot: WeChatPreviewSnapshot = {
+      sourcePath: '文章/测试.md',
+      title: '测试',
+      author: '',
+      digest: '',
+      contentSourceUrl: '',
+      markdown: '正文',
+      contentHash: 'old-content-hash',
+      themeSourceHash: 'old-theme-hash',
+      assets: [],
+      warnings: [],
+      thumbMediaId: '',
+      coverAssetToken: null,
+      rendererVersion: 'canghe-style-wechat-v2',
+    };
+
+    const withDefaults = withWeChatSnapshotMetadata(snapshot, {
+      title: '测试',
+      author: '苍何',
+      digest: '',
+      needOpenComment: true,
+      onlyFansCanComment: false,
+    });
+    const withFansOnly = withWeChatSnapshotMetadata(snapshot, {
+      title: '测试',
+      author: '苍何',
+      digest: '',
+      needOpenComment: true,
+      onlyFansCanComment: true,
+    });
+
+    expect(withDefaults.author).toBe('苍何');
+    expect(withDefaults.needOpenComment).toBe(true);
+    expect(withDefaults.onlyFansCanComment).toBe(false);
+    expect(withFansOnly.onlyFansCanComment).toBe(true);
+    expect(withFansOnly.contentHash).not.toBe(withDefaults.contentHash);
+    expect(withFansOnly.themeSourceHash).toBe(withDefaults.themeSourceHash);
   });
 });

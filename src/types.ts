@@ -1,5 +1,6 @@
 import type { CatalogModel } from './ciyuan/catalog';
 import type { WeChatThemeId } from './wechat/themes';
+import type { WeChatCommentMode } from './wechat/types';
 import type { MultiPlatformId, MultiPublishPairing } from './multiPublish/types';
 
 export type AgentId = 'claude' | 'codex' | 'opencode' | 'antigravity';
@@ -308,11 +309,15 @@ export interface WeSightObsidianSettings {
   /** Shared Feishu folder created in the current user's Drive root. */
   feishuFolderToken: string;
   /** Theme used by the WeChat preview and draft publisher. */
- wechatThemeId: WeChatThemeId;
- /** User-facing name of the reusable AI-generated WeChat theme. */
-wechatCustomThemeName: string;
-/** Style brief used to regenerate the reusable AI-generated WeChat theme. */
-wechatCustomThemeDescription: string;
+  wechatThemeId: WeChatThemeId;
+  /** Default author used when a WeChat article does not specify one in frontmatter. */
+  wechatDefaultAuthor: string;
+  /** Default comment mode used when a WeChat article does not override comment settings. */
+  wechatDefaultCommentMode: WeChatCommentMode;
+  /** User-facing name of the reusable AI-generated WeChat theme. */
+  wechatCustomThemeName: string;
+  /** Style brief used to regenerate the reusable AI-generated WeChat theme. */
+  wechatCustomThemeDescription: string;
   /** Last selected destinations in the local multi-platform publisher. */
   multiPublishPlatforms: MultiPlatformId[];
   /** Browser extension identity and shared HMAC secret for the loopback bridge. */
@@ -363,8 +368,10 @@ export const DEFAULT_SETTINGS: WeSightObsidianSettings = {
   maxContextFileChars: 40_000,
  feishuFolderToken: '',
   wechatThemeId: 'canghe-style-tes',
-wechatCustomThemeName: '',
-wechatCustomThemeDescription: '',
+  wechatDefaultAuthor: '',
+  wechatDefaultCommentMode: 'closed',
+  wechatCustomThemeName: '',
+  wechatCustomThemeDescription: '',
   multiPublishPlatforms: ['zhihu'],
   multiPublishPairing: null,
 };

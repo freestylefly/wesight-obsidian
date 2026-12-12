@@ -46,11 +46,23 @@ import {
 } from '../wechat/renderer';
 import {
   buildWeChatSnapshot,
+  readWeChatFrontmatterBoolean,
+  readWeChatFrontmatterString,
   withWeChatSnapshotCover,
   withWeChatSnapshotMetadata,
 } from '../wechat/snapshot';
+import {
+  applyWeChatCommentOverrideToFrontmatter,
+  isWeChatArticleCommentOverride,
+  parseWeChatCommentOverride,
+  resolveWeChatAuthor,
+  resolveWeChatCommentFlags,
+  WECHAT_COMMENT_MODE_LABELS,
+  WECHAT_COMMENT_MODES,
+} from '../wechat/defaults';
 import { persistWeChatCover } from '../wechat/coverPersistence';
 import type {
+  WeChatArticleCommentOverride,
   WeChatAssetDraft,
   WeChatConnectionState,
   WeChatDraftPayload,
@@ -123,6 +135,7 @@ export class WeChatPreviewView extends ItemView {
   private titleValue = '';
   private authorValue = '';
   private digestValue = '';
+  private commentOverride: WeChatArticleCommentOverride = 'default';
   private temporaryCover: WeChatAssetDraft | null = null;
   private refreshTimer: number | null = null;
   private fileOpenSyncTimer: number | null = null;
@@ -341,6 +354,17 @@ export class WeChatPreviewView extends ItemView {
     this.render();
     if (this.articleUrl && !this.articleStats && !this.articleStatsLoading) {
       await this.refreshArticleStats();
+    }
+  }
+
+  refreshSettingsDisplay(): void {
+    if (this.loading || this.operation || this.themeGenerationController || !this.snapshot) return;
+    if (this.activeTab === 'settings') {
+      if (!this.contentEl.contains(document.activeElement)) this.render();
+      return;
+    }
+    if (this.activeTab === 'preview') {
+      this.updateToolbarAndSummary(this.snapshot);
     }
   }
 
@@ -1693,10 +1717,15 @@ export class WeChatPreviewView extends ItemView {
       this.flushSaveMetadata();
       this.render();
     };
+    const settings = this.options.getSettings();
+    const defaultAuthor = settings.wechatDefaultAuthor.trim();
     const author = fields.createEl('label', { cls: 'is-wide' });
     author.createSpan({ text: '作者' });
     const authorInput = author.createEl('input', { type: 'text' });
     authorInput.value = this.authorValue;
+    authorInput.placeholder = defaultAuthor
+      ? `默认：${defaultAuthor}（留空自动使用）`
+      : '选填，不超过 16 字';
     authorInput.maxLength = 64;
     authorInput.oninput = () => {
       this.authorValue = authorInput.value;
@@ -1725,6 +1754,28 @@ export class WeChatPreviewView extends ItemView {
       this.scheduleSaveMetadata();
     };
     digestInput.onblur = () => {
+      this.flushSaveMetadata();
+      this.render();
+    };
+    const comment = fields.createEl('label', { cls: 'is-wide' });
+    comment.createSpan({ text: '留言' });
+    const commentSelect = comment.createEl('select', { cls: 'dropdown' });
+    const defaultCommentMode = settings.wechatDefaultCommentMode;
+    commentSelect.createEl('option', {
+      value: 'default',
+      text: `跟随默认（${WECHAT_COMMENT_MODE_LABELS[defaultCommentMode]}）`,
+    });
+    for (const mode of WECHAT_COMMENT_MODES) {
+      commentSelect.createEl('option', {
+        value: mode,
+        text: WECHAT_COMMENT_MODE_LABELS[mode],
+      });
+    }
+    commentSelect.value = this.commentOverride;
+    commentSelect.onchange = () => {
+      if (!isWeChatArticleCommentOverride(commentSelect.value)) return;
+      this.commentOverride = commentSelect.value;
+      this.scheduleSaveMetadata();
       this.flushSaveMetadata();
       this.render();
     };
@@ -1944,14 +1995,26 @@ export class WeChatPreviewView extends ItemView {
     snapshot: WeChatPreviewSnapshot,
     previous: WeChatPreviewSnapshot | null,
   ): void {
+    const nextCommentOverride = parseWeChatCommentOverride(
+      snapshot.needOpenComment,
+      snapshot.onlyFansCanComment,
+    );
     if (previous && previous.sourcePath === snapshot.sourcePath) {
+      const previousCommentOverride = parseWeChatCommentOverride(
+        previous.needOpenComment,
+        previous.onlyFansCanComment,
+      );
       if (snapshot.title !== previous.title) this.titleValue = snapshot.title;
       if (snapshot.author !== previous.author) this.authorValue = snapshot.author;
       if (snapshot.digest !== previous.digest) this.digestValue = snapshot.digest;
+      if (nextCommentOverride !== previousCommentOverride) {
+        this.commentOverride = nextCommentOverride;
+      }
     } else {
       this.titleValue = snapshot.title;
       this.authorValue = snapshot.author;
       this.digestValue = snapshot.digest;
+      this.commentOverride = nextCommentOverride;
     }
   }
 
@@ -1981,22 +2044,38 @@ export class WeChatPreviewView extends ItemView {
     const title = this.titleValue.trim();
     const author = this.authorValue.trim();
     const digest = this.digestValue.trim();
+    const commentOverride = this.commentOverride;
     const frontmatter = this.app.metadataCache.getFileCache(file)?.frontmatter;
     const currentTitle = typeof frontmatter?.title === 'string' ? frontmatter.title.trim() : '';
-    const currentAuthor = typeof frontmatter?.author === 'string' ? frontmatter.author.trim() : '';
+    const currentAuthor = readWeChatFrontmatterString(frontmatter, 'author', '作者');
     const currentDigest = typeof frontmatter?.digest === 'string' ? frontmatter.digest.trim() : '';
+    const currentCommentOverride = parseWeChatCommentOverride(
+      readWeChatFrontmatterBoolean(frontmatter, 'need_open_comment', '打开评论'),
+      readWeChatFrontmatterBoolean(frontmatter, 'only_fans_can_comment', '仅粉丝可评论'),
+    );
     if (
       title === currentTitle
       && author === currentAuthor
       && digest === currentDigest
+      && commentOverride === currentCommentOverride
     ) return;
     await this.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
-      if (title) fm.title = title;
-      else delete fm.title;
-      if (author) fm.author = author;
-      else delete fm.author;
-      if (digest) fm.digest = digest;
-      else delete fm.digest;
+      if (title !== currentTitle) {
+        if (title) fm.title = title;
+        else delete fm.title;
+      }
+      if (author !== currentAuthor) {
+        if (author) fm.author = author;
+        else delete fm.author;
+        delete fm['作者'];
+      }
+      if (digest !== currentDigest) {
+        if (digest) fm.digest = digest;
+        else delete fm.digest;
+      }
+      if (commentOverride !== currentCommentOverride) {
+        applyWeChatCommentOverrideToFrontmatter(fm, commentOverride);
+      }
     });
   }
 
@@ -2363,10 +2442,17 @@ export class WeChatPreviewView extends ItemView {
 
   private preparedSnapshot(): WeChatPreviewSnapshot {
     if (!this.snapshot) throw new Error('公众号预览尚未生成');
+    const settings = this.options.getSettings();
+    const commentFlags = resolveWeChatCommentFlags(
+      this.commentOverride,
+      settings.wechatDefaultCommentMode,
+    );
     return withWeChatSnapshotMetadata(this.snapshot, {
       title: this.titleValue,
-      author: this.authorValue,
+      author: resolveWeChatAuthor(this.authorValue, settings.wechatDefaultAuthor),
       digest: this.digestValue,
+      needOpenComment: commentFlags.needOpenComment,
+      onlyFansCanComment: commentFlags.onlyFansCanComment,
     });
   }
 
