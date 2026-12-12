@@ -2,8 +2,11 @@ name: Release Obsidian plugin
 
 on:
   push:
-    tags:
-      - '*.*.*'
+    branches: ['release/1.6.2']
+
+env:
+  RELEASE_TAG: '1.6.2'
+  RELEASE_SHA: '34e6aa4536c200752eb3c65a5dd0dafa885bcf4b'
 
 permissions:
   contents: write
@@ -12,10 +15,13 @@ permissions:
 
 jobs:
   release:
+    if: github.event.created && github.repository == 'freestylefly/wesight-obsidian'
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_SHA }}
 
       - name: Use Node.js
         uses: actions/setup-node@v4
@@ -30,8 +36,6 @@ jobs:
         run: npm run check
 
       - name: Verify tag and manifest version
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
         run: >-
           node --input-type=module -e
           "import manifest from './manifest.json' with { type: 'json' };
@@ -53,12 +57,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$RELEASE_SHA"
+          git push origin "$RELEASE_SHA:refs/tags/$RELEASE_TAG"
           notes_args=(--generate-notes)
-          if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then
-            notes_args=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
+          if [ -f "docs/releases/$RELEASE_TAG.md" ]; then
+            notes_args=(--notes-file "docs/releases/$RELEASE_TAG.md")
           fi
-          gh release create "$GITHUB_REF_NAME" \
+          gh release create "$RELEASE_TAG" \
             --verify-tag \
-            --title "$GITHUB_REF_NAME" \
+            --title "$RELEASE_TAG" \
             "${notes_args[@]}" \
             main.js manifest.json styles.css
