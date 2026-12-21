@@ -8,7 +8,7 @@ vi.mock('obsidian', () => ({
   sanitizeHTMLToDom: vi.fn(),
 }));
 
-import { replaceFormulaSvgs } from '../src/wechat/renderer';
+import { replaceFormulaSvgs, serializeWeChatArticle } from '../src/wechat/renderer';
 import { inlineTemplateThemeCss } from '../src/wechat/templateThemeCss';
 import type { LoadedTemplateTheme } from '../src/wechat/templateThemeTypes';
 import type { WeChatAssetDraft } from '../src/wechat/types';
@@ -143,6 +143,31 @@ beforeEach(() => {
 });
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('WeChat article export', () => {
+  test.each(['UL', 'OL'])('removes only direct whitespace from %s before serialization', (tagName) => {
+    vi.stubGlobal('Node', { TEXT_NODE: 3 });
+    vi.stubGlobal('HTMLAnchorElement', class {});
+    vi.stubGlobal('HTMLImageElement', class {});
+    const element = { attributes: [], instanceOf: () => false };
+    const labels = ['零门槛', '精准可控', '原生 4K', '可编辑', '多模板'];
+    const items = labels.map(textContent => ({ nodeType: 1, textContent }));
+    const gap = () => ({
+      nodeType: 3,
+      textContent: '\n  ',
+      remove() { children.splice(children.indexOf(this), 1); },
+    });
+    const children = [gap(), ...items.flatMap(item => [item, gap()])];
+    const list = { ...element, tagName, childNodes: children };
+    const clone = { ...element, tagName: 'DIV', querySelectorAll: () => [list] };
+    const root = { cloneNode: () => clone } as unknown as HTMLElement;
+    vi.stubGlobal('XMLSerializer', class {
+      serializeToString() { return children.map(node => node.textContent).join('|'); }
+    });
+
+    expect(serializeWeChatArticle(root)).toBe(labels.join('|'));
+  });
+});
 
 describe('WeChat formula conversion preserves the selected theme', () => {
   test.each([

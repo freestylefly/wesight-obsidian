@@ -669,6 +669,13 @@ export function serializeWeChatArticle(root: HTMLElement): string {
   const clone = root.cloneNode(true) as HTMLElement;
   const elements = [clone, ...Array.from(clone.querySelectorAll<HTMLElement>('*'))];
   for (const element of elements) {
+    // WeChat can turn MarkdownRenderer's newlines between list items into empty bullets.
+    // Preserve all children inside each li, including inline spaces and nested lists.
+    if (element.tagName === 'UL' || element.tagName === 'OL') {
+      for (const child of Array.from(element.childNodes)) {
+        if (child.nodeType === Node.TEXT_NODE && !child.textContent?.trim()) child.remove();
+      }
+    }
     for (const attribute of Array.from(element.attributes)) {
       if (!['href', 'src', 'alt', 'title', 'style', 'width', 'height'].includes(attribute.name)) {
         element.removeAttribute(attribute.name);

@@ -1,3 +1,4 @@
+import notes164 from '../../docs/releases/1.6.4.md?raw';
 import notes163 from '../../docs/releases/1.6.3.md?raw';
 import notes162 from '../../docs/releases/1.6.2.md?raw';
 import notes161 from '../../docs/releases/1.6.1.md?raw';
@@ -15,6 +16,7 @@ import notes110 from '../../docs/releases/1.1.0.md?raw';
 import notes100 from '../../docs/releases/1.0.0.md?raw';
 
 export const RECENT_RELEASE_NOTES = [
+  { version: '1.6.4', title: '修复公众号草稿列表中的多余空项', markdown: notes164 },
   { version: '1.6.3', title: '修复 macOS 上的 Codex 自动检测', markdown: notes163 },
   { version: '1.6.2', title: '公众号默认作者与留言设置', markdown: notes162 },
   { version: '1.6.1', title: '修复 Antigravity 发送延迟', markdown: notes161 },
