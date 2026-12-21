@@ -71,6 +71,14 @@ async function replaceAsync(
   return result + source.slice(cursor);
 }
 
+/**
+ * 图片没写说明时用文件名代替。Obsidian 会把纯数字或「宽x高」的说明当成图片尺寸，
+ * 文件名叫 01.png 时图片会被压成 1px 宽，所以这类文件名前面加上「图片」。
+ */
+export function fallbackAltText(basename: string): string {
+  return /^\d+(x\d+)?$/i.test(basename.trim()) ? `图片 ${basename}` : basename;
+}
+
 export async function buildShareSnapshot(app: App, file: TFile): Promise<ShareSnapshot> {
   const source = await app.vault.read(file);
   const { markdown: withoutShareId } = stripShareFrontmatter(source);
@@ -106,7 +114,7 @@ export async function buildShareSnapshot(app: App, file: TFile): Promise<ShareSn
       const image = resolveImage(app, file.path, rawTarget);
       if (image) {
         const asset = await addAsset(image);
-        return `![${image.basename}](${asset.token})`;
+        return `![${fallbackAltText(image.basename)}](${asset.token})`;
       }
       warnings.add(`嵌入笔记“${rawTarget}”未随分享发布`);
       return `> 嵌入内容“${rawTarget}”未随分享发布。`;
@@ -125,7 +133,7 @@ export async function buildShareSnapshot(app: App, file: TFile): Promise<ShareSn
         return match[0];
       }
       const asset = await addAsset(image);
-      return `![${match[1] || image.basename}](${asset.token})`;
+      return `![${match[1] || fallbackAltText(image.basename)}](${asset.token})`;
     },
   );
 
